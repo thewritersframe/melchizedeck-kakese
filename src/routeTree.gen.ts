@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as AboutMindRouteImport } from './routes/about-mind'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AdvocacyRouteImport } from './routes/advocacy'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -24,7 +25,10 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SpeechesRouteImport } from './routes/speeches'
 import { Route as SupportThanksRouteImport } from './routes/support-thanks'
 import { Route as UnlockRouteImport } from './routes/unlock'
+import { Route as BlogSlugRouteImport } from './routes/blog_.$slug'
+import { Route as EventsSlugRouteImport } from './routes/events_.$slug'
 import { Route as ScriptsIdRouteImport } from './routes/scripts_.$id'
+import { Route as LibraryCollectionSlugRouteImport } from './routes/library_.$collection_.$slug'
 import { Route as ApiPublicSelcomWebhookRouteImport } from './routes/api/public/selcom/webhook'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +39,11 @@ const IndexRoute = IndexRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutMindRoute = AboutMindRouteImport.update({
+  id: '/about-mind',
+  path: '/about-mind',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -102,9 +111,24 @@ const UnlockRoute = UnlockRouteImport.update({
   path: '/unlock',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog_/$slug',
+  path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsSlugRoute = EventsSlugRouteImport.update({
+  id: '/events_/$slug',
+  path: '/events/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScriptsIdRoute = ScriptsIdRouteImport.update({
   id: '/scripts_/$id',
   path: '/scripts/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LibraryCollectionSlugRoute = LibraryCollectionSlugRouteImport.update({
+  id: '/library_/$collection_/$slug',
+  path: '/library/$collection/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicSelcomWebhookRoute = ApiPublicSelcomWebhookRouteImport.update({
@@ -116,6 +140,7 @@ const ApiPublicSelcomWebhookRoute = ApiPublicSelcomWebhookRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/about-mind': typeof AboutMindRoute
   '/admin': typeof AdminRoute
   '/advocacy': typeof AdvocacyRoute
   '/auth': typeof AuthRoute
@@ -129,12 +154,16 @@ export interface FileRoutesByFullPath {
   '/speeches': typeof SpeechesRoute
   '/support-thanks': typeof SupportThanksRoute
   '/unlock': typeof UnlockRoute
+  '/blog/$slug': typeof BlogSlugRoute
+  '/events/$slug': typeof EventsSlugRoute
   '/scripts/$id': typeof ScriptsIdRoute
+  '/library/$collection/$slug': typeof LibraryCollectionSlugRoute
   '/api/public/selcom/webhook': typeof ApiPublicSelcomWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/about-mind': typeof AboutMindRoute
   '/admin': typeof AdminRoute
   '/advocacy': typeof AdvocacyRoute
   '/auth': typeof AuthRoute
@@ -148,13 +177,17 @@ export interface FileRoutesByTo {
   '/speeches': typeof SpeechesRoute
   '/support-thanks': typeof SupportThanksRoute
   '/unlock': typeof UnlockRoute
+  '/blog/$slug': typeof BlogSlugRoute
+  '/events/$slug': typeof EventsSlugRoute
   '/scripts/$id': typeof ScriptsIdRoute
+  '/library/$collection/$slug': typeof LibraryCollectionSlugRoute
   '/api/public/selcom/webhook': typeof ApiPublicSelcomWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/about-mind': typeof AboutMindRoute
   '/admin': typeof AdminRoute
   '/advocacy': typeof AdvocacyRoute
   '/auth': typeof AuthRoute
@@ -168,7 +201,10 @@ export interface FileRoutesById {
   '/speeches': typeof SpeechesRoute
   '/support-thanks': typeof SupportThanksRoute
   '/unlock': typeof UnlockRoute
+  '/blog_/$slug': typeof BlogSlugRoute
+  '/events_/$slug': typeof EventsSlugRoute
   '/scripts_/$id': typeof ScriptsIdRoute
+  '/library_/$collection_/$slug': typeof LibraryCollectionSlugRoute
   '/api/public/selcom/webhook': typeof ApiPublicSelcomWebhookRoute
 }
 export interface FileRouteTypes {
@@ -176,6 +212,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/about-mind'
     | '/admin'
     | '/advocacy'
     | '/auth'
@@ -189,12 +226,16 @@ export interface FileRouteTypes {
     | '/speeches'
     | '/support-thanks'
     | '/unlock'
+    | '/blog/$slug'
+    | '/events/$slug'
     | '/scripts/$id'
+    | '/library/$collection/$slug'
     | '/api/public/selcom/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
+    | '/about-mind'
     | '/admin'
     | '/advocacy'
     | '/auth'
@@ -208,12 +249,16 @@ export interface FileRouteTypes {
     | '/speeches'
     | '/support-thanks'
     | '/unlock'
+    | '/blog/$slug'
+    | '/events/$slug'
     | '/scripts/$id'
+    | '/library/$collection/$slug'
     | '/api/public/selcom/webhook'
   id:
     | '__root__'
     | '/'
     | '/about'
+    | '/about-mind'
     | '/admin'
     | '/advocacy'
     | '/auth'
@@ -227,13 +272,17 @@ export interface FileRouteTypes {
     | '/speeches'
     | '/support-thanks'
     | '/unlock'
+    | '/blog_/$slug'
+    | '/events_/$slug'
     | '/scripts_/$id'
+    | '/library_/$collection_/$slug'
     | '/api/public/selcom/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  AboutMindRoute: typeof AboutMindRoute
   AdminRoute: typeof AdminRoute
   AdvocacyRoute: typeof AdvocacyRoute
   AuthRoute: typeof AuthRoute
@@ -247,7 +296,10 @@ export interface RootRouteChildren {
   SpeechesRoute: typeof SpeechesRoute
   SupportThanksRoute: typeof SupportThanksRoute
   UnlockRoute: typeof UnlockRoute
+  BlogSlugRoute: typeof BlogSlugRoute
+  EventsSlugRoute: typeof EventsSlugRoute
   ScriptsIdRoute: typeof ScriptsIdRoute
+  LibraryCollectionSlugRoute: typeof LibraryCollectionSlugRoute
   ApiPublicSelcomWebhookRoute: typeof ApiPublicSelcomWebhookRoute
 }
 
@@ -265,6 +317,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about-mind': {
+      id: '/about-mind'
+      path: '/about-mind'
+      fullPath: '/about-mind'
+      preLoaderRoute: typeof AboutMindRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -358,11 +417,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UnlockRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blog_/$slug': {
+      id: '/blog_/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events_/$slug': {
+      id: '/events_/$slug'
+      path: '/events/$slug'
+      fullPath: '/events/$slug'
+      preLoaderRoute: typeof EventsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/scripts_/$id': {
       id: '/scripts_/$id'
       path: '/scripts/$id'
       fullPath: '/scripts/$id'
       preLoaderRoute: typeof ScriptsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/library_/$collection_/$slug': {
+      id: '/library_/$collection_/$slug'
+      path: '/library/$collection/$slug'
+      fullPath: '/library/$collection/$slug'
+      preLoaderRoute: typeof LibraryCollectionSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/selcom/webhook': {
@@ -378,6 +458,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  AboutMindRoute: AboutMindRoute,
   AdminRoute: AdminRoute,
   AdvocacyRoute: AdvocacyRoute,
   AuthRoute: AuthRoute,
@@ -391,7 +472,10 @@ const rootRouteChildren: RootRouteChildren = {
   SpeechesRoute: SpeechesRoute,
   SupportThanksRoute: SupportThanksRoute,
   UnlockRoute: UnlockRoute,
+  BlogSlugRoute: BlogSlugRoute,
+  EventsSlugRoute: EventsSlugRoute,
   ScriptsIdRoute: ScriptsIdRoute,
+  LibraryCollectionSlugRoute: LibraryCollectionSlugRoute,
   ApiPublicSelcomWebhookRoute: ApiPublicSelcomWebhookRoute,
 }
 export const routeTree = rootRouteImport

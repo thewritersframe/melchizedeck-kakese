@@ -5,6 +5,7 @@ import { useCollection, useSection } from "@/lib/cms";
 import { AboutBlocks, parseBlocks, type AboutPhoto } from "@/components/site/AboutBlocks";
 import { ExpandableText } from "@/components/site/ExpandableText";
 import { Timeline } from "@/components/site/Timeline";
+import { AboutSwitch } from "@/components/mind/AboutSwitch";
 import { AboutGallery } from "@/components/site/AboutGallery";
 
 export const Route = createFileRoute("/about")({
@@ -27,6 +28,7 @@ function About() {
       <section className="mx-auto max-w-6xl px-6 py-24">
         <div className="flex flex-wrap items-end justify-between gap-5">
           <h1 className="font-serif text-5xl text-cream">{c?.title ?? "About"}</h1>
+          <AboutSwitch current="classic" />
         </div>
         {c?.imageUrl && (
           <div className="mt-10 overflow-hidden rounded-lg border border-border/60 bg-background/40">

@@ -63,6 +63,7 @@ const NAV: NavNode[] = [
 
 const FOOTER_LINKS: NavChild[] = [
   { to: "/about", label: "About" },
+  { to: "/about-mind", label: "Mind Journey" },
   { to: "/projects", label: "Projects" },
   { to: "/books", label: "Books" },
   { to: "/scripts", label: "Scripts" },

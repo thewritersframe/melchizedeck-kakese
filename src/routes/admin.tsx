@@ -22,7 +22,7 @@ export const Route = createFileRoute("/admin")({
   component: Admin,
 });
 
-const PAGES: { page: string; sections: { key: string; label: string; fields: FieldSpec[] }[] }[] = [
+const PAGES: { page: string; label?: string; sections: { key: string; label: string; fields: FieldSpec[] }[] }[] = [
   { page: "home", sections: [
     { key: "hero", label: "Hero", fields: [
       { name: "videoUrl", label: "Hero background video", type: "video" },
@@ -87,6 +87,57 @@ const PAGES: { page: string; sections: { key: string; label: string; fields: Fie
     ]},
   ]},
 
+  { page: "mind", label: "Mind Journey", sections: [
+    { key: "intro", label: "Intro screen", fields: [
+      { name: "title", label: "Title" },
+      { name: "body", label: "Welcome text", type: "textarea" },
+      { name: "button", label: "Start button text" },
+    ]},
+    { key: "room_memories", label: "Left room: Past & Memories", fields: [
+      { name: "title", label: "Room title" },
+      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
+      { name: "photos", label: "Photos (optional)", type: "gallery" },
+    ]},
+    { key: "room_people", label: "Left room: People I Love", fields: [
+      { name: "title", label: "Room title" },
+      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
+      { name: "photos", label: "Photos (optional)", type: "gallery" },
+    ]},
+    { key: "room_hobbies", label: "Left room: Hobbies & Sports", fields: [
+      { name: "title", label: "Room title" },
+      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
+      { name: "photos", label: "Photos (optional)", type: "gallery" },
+    ]},
+    { key: "room_values", label: "Left room: Values & Faith", fields: [
+      { name: "title", label: "Room title" },
+      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
+      { name: "photos", label: "Photos (optional)", type: "gallery" },
+    ]},
+    { key: "room_world", label: "Right room: How I See the World", fields: [
+      { name: "title", label: "Room title" },
+      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
+      { name: "photos", label: "Photos (optional)", type: "gallery" },
+    ]},
+    { key: "room_ambitions", label: "Right room: Ambitions", fields: [
+      { name: "title", label: "Room title" },
+      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
+      { name: "photos", label: "Photos (optional)", type: "gallery" },
+    ]},
+    { key: "room_goals", label: "Right room: Goals", fields: [
+      { name: "title", label: "Room title" },
+      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
+      { name: "photos", label: "Photos (optional)", type: "gallery" },
+    ]},
+    { key: "room_ideas", label: "Right room: Ideas Still Forming", fields: [
+      { name: "title", label: "Room title" },
+      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
+      { name: "photos", label: "Photos (optional)", type: "gallery" },
+    ]},
+    { key: "closing", label: "Closing screen", fields: [
+      { name: "title", label: "Title" },
+      { name: "body", label: "Closing text", type: "textarea" },
+    ]},
+  ]},
   { page: "books", sections: [{ key: "header", label: "Header", fields: [{ name: "title", label: "Title" }, { name: "body", label: "Intro", type: "textarea" }] }] },
   { page: "scripts", sections: [{ key: "header", label: "Header", fields: [{ name: "title", label: "Title" }, { name: "body", label: "Intro", type: "textarea" }] }] },
   { page: "blog", sections: [{ key: "header", label: "Header", fields: [{ name: "title", label: "Title" }, { name: "body", label: "Intro", type: "textarea" }] }] },
@@ -280,7 +331,7 @@ function Admin() {
           <TabsContent value="pages" className="mt-6">
             <Tabs defaultValue={PAGES[0].page}>
               <TabsList className="flex-wrap">
-                {PAGES.map((p) => <TabsTrigger key={p.page} value={p.page} className="capitalize">{p.page}</TabsTrigger>)}
+                {PAGES.map((p) => <TabsTrigger key={p.page} value={p.page} className="capitalize">{p.label ?? p.page}</TabsTrigger>)}
               </TabsList>
               {PAGES.map((p) => (
                 <TabsContent key={p.page} value={p.page} className="mt-6 space-y-6">
