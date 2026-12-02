@@ -16,6 +16,7 @@ import { Loader2, Trash2, Plus, Upload, LogOut, ImageIcon } from "lucide-react";
 import { BlocksEditor } from "@/components/admin/BlocksEditor";
 import { FONT_OPTIONS, FONT_GROUPS, findFont } from "@/lib/fonts";
 import { PaletteAssistant } from "@/components/admin/PaletteAssistant";
+import { MIND_SECTIONS, readPairs, type MindPair } from "@/lib/mind";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Website Admin | Melchizedeck Kakese" }, { name: "description", content: "Manage biography photos, writing and events on Melchizedeck Kakese’s website." }, { property: "og:title", content: "Website Admin | Melchizedeck Kakese" }, { property: "og:description", content: "Manage biography photos, writing and events on Melchizedeck Kakese’s website." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -87,57 +88,7 @@ const PAGES: { page: string; label?: string; sections: { key: string; label: str
     ]},
   ]},
 
-  { page: "mind", label: "Mind Journey", sections: [
-    { key: "intro", label: "Intro screen", fields: [
-      { name: "title", label: "Title" },
-      { name: "body", label: "Welcome text", type: "textarea" },
-      { name: "button", label: "Start button text" },
-    ]},
-    { key: "room_memories", label: "Left room: Past & Memories", fields: [
-      { name: "title", label: "Room title" },
-      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
-      { name: "photos", label: "Photos (optional)", type: "gallery" },
-    ]},
-    { key: "room_people", label: "Left room: People I Love", fields: [
-      { name: "title", label: "Room title" },
-      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
-      { name: "photos", label: "Photos (optional)", type: "gallery" },
-    ]},
-    { key: "room_hobbies", label: "Left room: Hobbies & Sports", fields: [
-      { name: "title", label: "Room title" },
-      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
-      { name: "photos", label: "Photos (optional)", type: "gallery" },
-    ]},
-    { key: "room_values", label: "Left room: Values & Faith", fields: [
-      { name: "title", label: "Room title" },
-      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
-      { name: "photos", label: "Photos (optional)", type: "gallery" },
-    ]},
-    { key: "room_world", label: "Right room: How I See the World", fields: [
-      { name: "title", label: "Room title" },
-      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
-      { name: "photos", label: "Photos (optional)", type: "gallery" },
-    ]},
-    { key: "room_ambitions", label: "Right room: Ambitions", fields: [
-      { name: "title", label: "Room title" },
-      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
-      { name: "photos", label: "Photos (optional)", type: "gallery" },
-    ]},
-    { key: "room_goals", label: "Right room: Goals", fields: [
-      { name: "title", label: "Room title" },
-      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
-      { name: "photos", label: "Photos (optional)", type: "gallery" },
-    ]},
-    { key: "room_ideas", label: "Right room: Ideas Still Forming", fields: [
-      { name: "title", label: "Room title" },
-      { name: "body", label: "What it means to me (2-4 sentences)", type: "textarea" },
-      { name: "photos", label: "Photos (optional)", type: "gallery" },
-    ]},
-    { key: "closing", label: "Closing screen", fields: [
-      { name: "title", label: "Title" },
-      { name: "body", label: "Closing text", type: "textarea" },
-    ]},
-  ]},
+  { page: "mind", label: "Mind Journey", sections: MIND_SECTIONS },
   { page: "books", sections: [{ key: "header", label: "Header", fields: [{ name: "title", label: "Title" }, { name: "body", label: "Intro", type: "textarea" }] }] },
   { page: "scripts", sections: [{ key: "header", label: "Header", fields: [{ name: "title", label: "Title" }, { name: "body", label: "Intro", type: "textarea" }] }] },
   { page: "blog", sections: [{ key: "header", label: "Header", fields: [{ name: "title", label: "Title" }, { name: "body", label: "Intro", type: "textarea" }] }] },
@@ -272,7 +223,7 @@ const COLLECTIONS: { key: string; label: string; extraMeta: MetaField[]; lockabl
 
 ];
 
-type FieldSpec = { name: string; label: string; type?: "text" | "textarea" | "image" | "json" | "video" | "blocks" | "gallery" | "font" | "pillars" | "color" | "audio" };
+type FieldSpec = { name: string; label: string; def?: unknown; type?: "text" | "textarea" | "image" | "json" | "video" | "blocks" | "gallery" | "font" | "pillars" | "color" | "audio" | "pairs" };
 
 function Admin() {
   const nav = useNavigate();
@@ -377,7 +328,16 @@ function SectionEditor({ page, sectionKey, label, fields }: { page: string; sect
     },
   });
   const [form, setForm] = useState<Record<string, unknown>>({});
-  useEffect(() => { if (data) setForm(data.content as Record<string, unknown>); }, [data]);
+  useEffect(() => {
+    if (isLoading) return;
+    const saved = (data?.content ?? {}) as Record<string, unknown>;
+    const next: Record<string, unknown> = { ...saved };
+    for (const f of fields) {
+      const v = saved[f.name];
+      if (f.def !== undefined && (v === undefined || v === null || (typeof v === "string" && !v.trim()))) next[f.name] = f.def;
+    }
+    setForm(next);
+  }, [data, isLoading, fields]);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -437,6 +397,23 @@ function FieldInput({ field, value, onChange }: { field: FieldSpec; value: unkno
           </fieldset>
         ))}
       </div>
+    );
+  }
+  if (field.type === "pairs") {
+    const items: MindPair[] = readPairs(value, []);
+    const set = (list: MindPair[]) => onChange(list);
+    return (
+      <fieldset className="grid gap-3">
+        <legend className="text-xs uppercase tracking-widest text-muted-foreground">{field.label}</legend>
+        {items.map((item, index) => (
+          <div key={index} className="grid gap-2 rounded-md border border-border/60 p-3">
+            <Input aria-label={`Item ${index + 1} title`} placeholder="Item title" value={item.title} onChange={(e) => set(items.map((it, i) => i === index ? { ...it, title: e.target.value } : it))} />
+            <Textarea aria-label={`Item ${index + 1} description`} rows={2} placeholder="Description" value={item.description} onChange={(e) => set(items.map((it, i) => i === index ? { ...it, description: e.target.value } : it))} />
+            <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => set(items.filter((_, i) => i !== index))}><Trash2 className="mr-1 h-4 w-4" /> Remove</Button>
+          </div>
+        ))}
+        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => set([...items, { title: "", description: "" }])}><Plus className="mr-1 h-4 w-4" /> Add item</Button>
+      </fieldset>
     );
   }
   if (field.type === "blocks" || field.type === "gallery") {
