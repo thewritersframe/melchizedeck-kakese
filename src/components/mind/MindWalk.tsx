@@ -123,25 +123,17 @@ export default function MindWalk({ content }: { content: MindContent }) {
       <div className="hud">
         <div className="top">
           <div>
-            <p className="brand" />
             <p className="tip" />
           </div>
-          <button className="skip" id="openText" type="button" />
         </div>
 
         <div className="intro" id="intro">
           <p className="eyebrow" />
           <h1 />
           <p id="introBody" />
-          <div className="sides">
-            <div className="l" id="sideL" />
-            <div className="r" id="sideR" />
-          </div>
           <div className="actions">
             <button className="primary" id="enter" type="button" />
-            <button id="introText" type="button" />
           </div>
-          <p className="hint" id="introHint" />
         </div>
 
         <div className="card" id="card" hidden>
