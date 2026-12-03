@@ -42,17 +42,9 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
   var ui = content.ui, cIntro = content.intro, cCorr = content.corridor, cEnd = content.end, cTxt = content.text;
   (function fillStatic() {
     function setT(sel, txt) { var el = root.querySelector(sel); if (el) el.textContent = txt; }
-    var br = root.querySelector(".brand"); br.textContent = "";
-    br.appendChild(document.createTextNode(ui.brandFirst + " "));
-    var bb = document.createElement("b"); bb.textContent = ui.brandSecond; br.appendChild(bb);
-    var bs = document.createElement("span"); bs.textContent = ui.brandSub; br.appendChild(bs);
-    setT(".tip", ui.hint); setT("#openText", ui.skip);
+    setT(".tip", ui.hint);
     setT("#intro .eyebrow", cIntro.eyebrow); setT("#intro h1", cIntro.title); setT("#introBody", cIntro.body);
-    [["#sideL", ui.leftHemi, cIntro.leftBlurb], ["#sideR", ui.rightHemi, cIntro.rightBlurb]].forEach(function (s) {
-      var el = root.querySelector(s[0]); el.textContent = "";
-      var h = document.createElement("b"); h.textContent = s[1]; el.appendChild(h); el.appendChild(document.createTextNode(s[2]));
-    });
-    setT("#enter", cIntro.enter); setT("#introText", cIntro.read); setT("#introHint", cIntro.hint);
+    setT("#enter", cIntro.enter);
     setT("#legendUp", ui.legendUp); setT("#legendDown", ui.legendDown);
     var ct = $("contact"); ct.textContent = "";
     var em = document.createElement("a"); em.href = "mailto:" + cEnd.email; em.textContent = cEnd.email; ct.appendChild(em);
@@ -94,8 +86,6 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
   })();
   var textview = $("textview");
   function showText(on) { textview.hidden = !on; if (on) textview.scrollTop = 0; }
-  $("openText").addEventListener("click", function () { showText(true); });
-  $("introText").addEventListener("click", function () { showText(true); });
   $("closeText").addEventListener("click", function () { showText(false); });
 
   function noWebGL() {
