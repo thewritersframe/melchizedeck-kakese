@@ -124,6 +124,12 @@ export const Route =
           rel: "icon",
           href: "/M_20261008_222601_0000.png",
           type: "image/png",
+          sizes: "512x512",
+        },
+
+        {
+          rel: "apple-touch-icon",
+          href: "/M_20261008_222601_0000.png",
         },
 
         {
