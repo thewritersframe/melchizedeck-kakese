@@ -28,6 +28,18 @@ export async function verifyUnsubscribeToken(email: string, token: string): Prom
   return diff === 0;
 }
 
+/** Same project the browser signs in to (the build-time VITE values), so the admin's token is always recognised. */
+function projectConfig() {
+  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined;
+  if (url && key) return { url, key };
+  return formStorageConfig(process.env, {
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+  });
+}
+
 function supabaseFetch(key: string): typeof fetch {
   return (input, init) => {
     const headers = new Headers(init?.headers);
@@ -40,11 +52,7 @@ function supabaseFetch(key: string): typeof fetch {
 /** A Supabase client that acts as the signed-in admin (their own access token), so database rules still apply. */
 export async function adminClient(accessToken: string) {
   const { createClient } = await import("@supabase/supabase-js");
-  const { url, key } = formStorageConfig(process.env, {
-    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
-    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-    VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
-  });
+  const { url, key } = projectConfig();
   const client = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${accessToken}` }, fetch: supabaseFetch(key) },
@@ -61,11 +69,7 @@ export async function adminClient(accessToken: string) {
 
 export async function anonClient() {
   const { createClient } = await import("@supabase/supabase-js");
-  const { url, key } = formStorageConfig(process.env, {
-    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
-    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-    VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
-  });
+  const { url, key } = projectConfig();
   return createClient(url, key, { auth: { persistSession: false }, global: { fetch: supabaseFetch(key) } });
 }
 
@@ -74,11 +78,8 @@ export async function serviceClient() {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) return null;
   const { createClient } = await import("@supabase/supabase-js");
-  const { url } = formStorageConfig(process.env, {
-    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
-    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-    VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
-  });
+  const { url } = projectConfig();
+  if (process.env.SUPABASE_URL && process.env.SUPABASE_URL !== url) return null; // service key belongs to another project
   return createClient(url, serviceKey, { auth: { persistSession: false }, global: { fetch: supabaseFetch(serviceKey) } });
 }
 
