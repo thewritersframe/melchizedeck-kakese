@@ -16,6 +16,7 @@ import { Loader2, Trash2, Plus, Upload, LogOut, ImageIcon } from "lucide-react";
 import { BlocksEditor } from "@/components/admin/BlocksEditor";
 import { FONT_OPTIONS, FONT_GROUPS, findFont } from "@/lib/fonts";
 import { PaletteAssistant } from "@/components/admin/PaletteAssistant";
+import { NewsletterComposer } from "@/components/admin/NewsletterComposer";
 import { MIND_SECTIONS, readPairs, type MindPair } from "@/lib/mind";
 
 export const Route = createFileRoute("/admin")({
@@ -778,6 +779,7 @@ function Inbox() {
       </div>
       <div>
         <h3 className="font-serif text-xl text-cream">Subscribers ({subs?.length ?? 0})</h3>
+        <NewsletterComposer />
         <Broadcast emails={(subs ?? []).map((s) => s.email)} />
         <div className="mt-6 space-y-2">
           {subs?.map((s) => (
