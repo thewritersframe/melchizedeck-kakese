@@ -1,0 +1,108 @@
+import { OWNER_EMAIL } from "@/lib/form-submissions";
+import { formStorageConfig } from "@/lib/form-config";
+import { NEWSLETTER_SITE_URL } from "@/lib/newsletter-template";
+
+function secret(): string {
+  const s = process.env.NEWSLETTER_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.BREVO_DIRECT_API_KEY || process.env.BREVO_API_KEY;
+  if (!s) throw new Error("Newsletter signing key is not configured (set BREVO_DIRECT_API_KEY or NEWSLETTER_SECRET).");
+  return s;
+}
+
+async function hmacHex(message: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message.trim().toLowerCase()));
+  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function unsubscribeLink(email: string): Promise<string> {
+  const t = await hmacHex(email);
+  return `${NEWSLETTER_SITE_URL}/unsubscribe?e=${encodeURIComponent(email)}&t=${t}`;
+}
+
+export async function verifyUnsubscribeToken(email: string, token: string): Promise<boolean> {
+  const expected = await hmacHex(email);
+  if (expected.length !== token.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ token.charCodeAt(i);
+  return diff === 0;
+}
+
+function supabaseFetch(key: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(init?.headers);
+    if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
+    headers.set("apikey", key);
+    return fetch(input, { ...init, headers });
+  };
+}
+
+/** A Supabase client that acts as the signed-in admin (their own access token), so database rules still apply. */
+export async function adminClient(accessToken: string) {
+  const { createClient } = await import("@supabase/supabase-js");
+  const { url, key } = formStorageConfig(process.env, {
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+  });
+  const client = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${accessToken}` }, fetch: supabaseFetch(key) },
+  });
+  const { data, error } = await client.rpc("is_admin");
+  if (error || data !== true) throw new Error("Only the site admin can send newsletters.");
+  return client;
+}
+
+export async function anonClient() {
+  const { createClient } = await import("@supabase/supabase-js");
+  const { url, key } = formStorageConfig(process.env, {
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+  });
+  return createClient(url, key, { auth: { persistSession: false }, global: { fetch: supabaseFetch(key) } });
+}
+
+/** Only used when the hosting provider has the service key. Lets a subscriber remove themselves instantly. */
+export async function serviceClient() {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) return null;
+  const { createClient } = await import("@supabase/supabase-js");
+  const { url } = formStorageConfig(process.env, {
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+  });
+  return createClient(url, serviceKey, { auth: { persistSession: false }, global: { fetch: supabaseFetch(serviceKey) } });
+}
+
+export async function sendNewsletterEmail(to: string, subject: string, html: string, text: string, unsubUrl: string): Promise<{ ok: boolean; error?: string }> {
+  const directKey = process.env.BREVO_DIRECT_API_KEY;
+  const apiKey = process.env.LOVABLE_API_KEY;
+  const connectionKey = process.env.BREVO_API_KEY;
+  if (!directKey && (!apiKey || !connectionKey)) return { ok: false, error: "Email service is not configured" };
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (directKey) headers["api-key"] = directKey;
+  else if (apiKey && connectionKey) { headers.Authorization = `Bearer ${apiKey}`; headers["X-Connection-Api-Key"] = connectionKey; }
+  try {
+    const response = await fetch(directKey ? "https://api.brevo.com/v3/smtp/email" : "https://connector-gateway.lovable.dev/brevo/smtp/email", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        sender: { name: "Melchizedeck Kakese", email: OWNER_EMAIL },
+        to: [{ email: to }],
+        replyTo: { email: OWNER_EMAIL, name: "Melchizedeck Kakese" },
+        subject,
+        htmlContent: html,
+        textContent: text,
+        headers: { "List-Unsubscribe": `<${unsubUrl}>` },
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) return { ok: false, error: `[${response.status}] ${(await response.text()).slice(0, 200)}` };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Network error" };
+  }
+}
