@@ -65,6 +65,7 @@ export const MIND_BINS: MindBinDef[] = [
     "A question for the visitor: What would you add to this corridor of memories, ideas and unfinished work?"]) },
 ];
 
+const STAIR_WORDS = ["Discipline", "Patience", "Focus", "Courage", "Learning", "Service", "Purpose"];
 const t = (name: string, label: string, def: string): MindField => ({ name, label, def });
 const ta = (name: string, label: string, def: string): MindField => ({ name, label, def, type: "textarea" });
 
@@ -110,6 +111,8 @@ export const MIND_SECTIONS: { key: string; label: string; fields: MindField[] }[
       t("code", "Door code", r.code), t("name", "Door and map name", r.name), t("place", "Place", r.place),
       ta("text", "Text", r.text), ta("meaning", "Meaning line", r.meaning),
       ...(r.kind === "memories" ? [{ name: "photos", label: "Memories photos (floating frames)", type: "gallery" as const }] : []),
+      ...(r.kind === "ambition" ? STAIR_WORDS.map((w, i) => t(`step${i + 1}`, `Stair ${i + 1}${i === 0 ? " (bottom)" : i === STAIR_WORDS.length - 1 ? " (top, under the trophy)" : ""}`, w)) : []),
+      { name: "walls", label: "Wall pictures (up to 8, like museum art; the caption shows on a small plaque under each)", type: "gallery" as const },
     ],
   })),
   { key: "end", label: "End card (The Horizon)", fields: [
@@ -144,7 +147,7 @@ export const MIND_SECTIONS: { key: string; label: string; fields: MindField[] }[
   ]},
 ];
 
-export type MindRoom = MindRoomDef & { photos: AboutPhoto[] };
+export type MindRoom = MindRoomDef & { photos: AboutPhoto[]; walls: AboutPhoto[]; steps: string[] };
 export type MindBin = MindBinDef;
 type Strs = Record<string, string>;
 export type MindContent = {
@@ -179,7 +182,9 @@ export function buildMindContent(rows: Row[]): MindContent {
     rooms: MIND_ROOMS.map((d) => {
       const c = by.get(d.key) ?? {};
       return { ...d, code: str(c.code, d.code), name: str(c.name, d.name), place: str(c.place, d.place), text: str(c.text, d.text), meaning: str(c.meaning, d.meaning),
-        photos: d.kind === "memories" ? parseBlocks(c.photos).filter((b): b is AboutPhoto => b.type === "image" && Boolean(b.url)) : [] };
+        photos: d.kind === "memories" ? parseBlocks(c.photos).filter((b): b is AboutPhoto => b.type === "image" && Boolean(b.url)) : [],
+        walls: parseBlocks(c.walls).filter((b): b is AboutPhoto => b.type === "image" && Boolean(b.url)).slice(0, 8),
+        steps: d.kind === "ambition" ? STAIR_WORDS.map((w, i) => str(c[`step${i + 1}`], w)) : [] };
     }),
     bins: MIND_BINS.map((d) => {
       const c = by.get(d.key) ?? {};
