@@ -1,11 +1,11 @@
 import { createFileRoute, Link, ClientOnly } from "@tanstack/react-router";
-import { Component, lazy, Suspense, type ReactNode } from "react";
+import { Component, type ReactNode } from "react";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { pageHead } from "@/lib/seo";
 import { mindQueryOptions, useMindContent, buildMindContent, type MindContent } from "@/lib/mind";
 import { AboutSwitch } from "@/components/mind/AboutSwitch";
+import { MindCheckpoint } from "@/components/site/MindCheckpoint";
 
-const MindWalk = lazy(() => import("@/components/mind/MindWalk"));
 
 export const Route = createFileRoute("/about-mind")({
   loader: ({ context }) => context.queryClient.ensureQueryData(mindQueryOptions).catch(() => null),
@@ -26,9 +26,9 @@ function AboutMind() {
         <div className="mb-3 flex justify-end"><AboutSwitch current="mind" /></div>
         <ClientOnly fallback={<Loading />}>
           <Boundary fallback={<TextVersion c={c} />}>
-            <Suspense fallback={<Loading />}>
-              <MindWalk content={c} />
-            </Suspense>
+            <MindCheckpoint fallbackText={<TextVersion c={c} />}>
+              {(Walk) => <Walk content={c} />}
+            </MindCheckpoint>
           </Boundary>
         </ClientOnly>
       </section>
@@ -37,7 +37,7 @@ function AboutMind() {
 }
 
 function Loading() {
-  return <div className="flex h-[60vh] items-center justify-center text-sm text-muted-foreground"><span className="animate-pulse">Opening the mind…</span></div>;
+  return <div className="flex h-[60vh] items-center justify-center text-sm text-muted-foreground"><span className="animate-pulse">Approaching the mind border…</span></div>;
 }
 
 class Boundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
