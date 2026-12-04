@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { Loader2, Trash2, Plus, Upload, LogOut, ImageIcon } from "lucide-react";
 import { BlocksEditor } from "@/components/admin/BlocksEditor";
 import { FONT_OPTIONS, FONT_GROUPS, findFont } from "@/lib/fonts";
+import { BookFileField } from "@/components/admin/BookFileField";
 import { PaletteAssistant } from "@/components/admin/PaletteAssistant";
 import { NewsletterComposer } from "@/components/admin/NewsletterComposer";
 import { MIND_SECTIONS, readPairs, type MindPair } from "@/lib/mind";
@@ -171,7 +172,7 @@ const PAGES: { page: string; label?: string; sections: { key: string; label: str
   ]},
 ];
 
-type MetaField = { name: string; label: string; type?: "text" | "bool" | "video" | "textarea" | "gallery" | "audio" };
+type MetaField = { name: string; label: string; type?: "text" | "bool" | "video" | "textarea" | "gallery" | "audio" | "file" };
 const COLLECTIONS: { key: string; label: string; extraMeta: MetaField[]; lockable?: boolean }[] = [
   { key: "book", label: "Books", lockable: true, extraMeta: [
     { name: "genre", label: "Genre" },
@@ -180,6 +181,7 @@ const COLLECTIONS: { key: string; label: string; extraMeta: MetaField[]; lockabl
     { name: "price", label: "Price (numeric — overrides standard price)" },
     { name: "currency", label: "Currency code (e.g. TZS, USD) — defaults to site currency" },
     { name: "buy_url", label: "Buy link (Amazon etc.)" },
+    { name: "pdf_path", label: "Softcopy for download (PDF or EPUB, max 50MB)", type: "file" },
     { name: "sample_url", label: "Read Sample link" },
     { name: "review_url", label: "Leave a Review link" },
     { name: "notify_url", label: "Notify Me link" },
@@ -701,6 +703,12 @@ function ItemEditor({ item, extraMeta, lockable, onChange }: { item: Item; extra
                   <Textarea rows={10} placeholder={m.label} value={String(cur ?? "")}
                     onChange={(e) => setForm({ ...form, meta: { ...(form.meta as Record<string, unknown>), [m.name]: e.target.value } })} />
                 </div>
+              );
+            }
+            if (m.type === "file") {
+              return (
+                <BookFileField key={m.name} label={m.label} value={String(cur ?? "")}
+                  onChange={(v) => setForm({ ...form, meta: { ...(form.meta as Record<string, unknown>), [m.name]: v } })} />
               );
             }
             if (m.type === "video" || m.type === "audio") {
