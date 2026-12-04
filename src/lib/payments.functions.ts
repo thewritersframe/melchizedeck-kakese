@@ -20,9 +20,13 @@ function serverClient() {
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
     VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
   });
-  return createClient<Database>(url, key, {
+  // Purchases can only be written by the service role, so use it when the host provides one for this project.
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const useService = !!serviceKey && (!process.env.SUPABASE_URL || process.env.SUPABASE_URL === url);
+  const useKey = useService ? (serviceKey as string) : key;
+  return createClient<Database>(url, useKey, {
     auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
-    global: { fetch: makeFetch(key) },
+    global: { fetch: makeFetch(useKey) },
   });
 }
 
@@ -44,7 +48,11 @@ export const startCheckout = createServerFn({ method: "POST" })
       .select("id, title, collection, meta, published")
       .eq("id", data.itemId)
       .maybeSingle();
-    if (itemErr || !item || !item.published) throw new Error("Item not available");
+    if (itemErr || !item || !item.published) {
+      const why = itemErr?.message ?? (item ? "not published" : "not found on this server");
+      console.error("[checkout] item lookup failed:", why);
+      throw new Error(`Item not available (${why})`);
+    }
 
     const { data: settings } = await supabase
       .from("site_settings")
@@ -73,7 +81,10 @@ export const startCheckout = createServerFn({ method: "POST" })
       provider: "selcom",
       status: "pending",
     });
-    if (error) throw new Error("Could not start the payment. Please try again.");
+    if (error) {
+      console.error("[checkout] insert failed:", error.message);
+      throw new Error(`Could not start the payment (${error.message}). Please try again.`);
+    }
 
     // Create a hosted Selcom checkout session and return the gateway URL the
     // buyer is redirected to. All Selcom logic lives in selcom.server.ts (server-only).
