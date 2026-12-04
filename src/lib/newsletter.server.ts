@@ -49,9 +49,14 @@ export async function adminClient(accessToken: string) {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${accessToken}` }, fetch: supabaseFetch(key) },
   });
+  const { data: who, error: whoErr } = await client.auth.getUser(accessToken);
+  if (whoErr || !who?.user) throw new Error(`Could not verify your sign-in (${whoErr?.message ?? "no user"}). Sign out, sign in again and retry.`);
   const { data, error } = await client.rpc("is_admin");
-  if (error || data !== true) throw new Error("Only the site admin can send newsletters.");
-  return client;
+  if (data === true) return client;
+  // Fallback: look the role up directly for this user.
+  const { data: role, error: roleErr } = await client.from("user_roles").select("role").eq("user_id", who.user.id).eq("role", "admin").maybeSingle();
+  if (role) return client;
+  throw new Error(`Admin check failed for ${who.user.email ?? "this account"} (rpc: ${error?.message ?? String(data)}; roles: ${roleErr?.message ?? "no admin role found"}).`);
 }
 
 export async function anonClient() {
