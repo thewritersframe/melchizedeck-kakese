@@ -58,7 +58,11 @@ export async function adminClient(accessToken: string) {
     global: { headers: { Authorization: `Bearer ${accessToken}` }, fetch: supabaseFetch(key) },
   });
   const { data: who, error: whoErr } = await client.auth.getUser(accessToken);
-  if (whoErr || !who?.user) throw new Error(`Could not verify your sign-in (${whoErr?.message ?? "no user"}). Sign out, sign in again and retry.`);
+  if (whoErr || !who?.user) {
+    let issuer = "unknown";
+    try { issuer = new URL(JSON.parse(atob(accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).iss).host; } catch { /* ignore */ }
+    throw new Error(`[v3] Sign-in not accepted. Your login comes from ${issuer} but the server checked ${new URL(url).host}. (${whoErr?.message ?? "no user"})`);
+  }
   const { data, error } = await client.rpc("is_admin");
   if (data === true) return client;
   // Fallback: look the role up directly for this user.
