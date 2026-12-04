@@ -15,7 +15,7 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
   var cu = content.ui;
   var ROOMS = content.rooms.map(function (r, i) {
     return { side: r.side === "left" ? -1 : 1, code: r.code, hemi: r.side === "left" ? cu.leftHemi + " · " + cu.roots : cu.rightHemi + " · " + cu.reach,
-      name: r.name, place: r.place, kind: r.kind, color: r.color, text: r.text, meaning: r.meaning, photos: r.photos, z: -9 - 7 * i };
+      name: r.name, place: r.place, kind: r.kind, color: r.color, text: r.text, meaning: r.meaning, photos: r.photos, walls: r.walls || [], z: -9 - 7 * i };
   });
   var EXIT = { exit: true, code: "End", hemi: "The end of the corridor", name: content.end.name, place: content.end.place, color: 0xfff0c8,
     text: content.end.text, meaning: content.end.meaning };
@@ -218,23 +218,45 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
   })();
 
   // wall segments with door gaps, frames, labels
-  function labelPlane(r) {
+  /* Neon signs: glowing letters that slide to the end of the sign and slide back, again and again. */
+  var signs = [];
+  function pingpong(t, range) {
+    if (range <= 0) return 0;
+    var sp = 42, dur = range / sp, total = 2 * (dur + 1.2), u = t % total;
+    if (u < 1.2) return 0; u -= 1.2;
+    if (u < dur) return u * sp;
+    u -= dur; if (u < 1.2) return range;
+    return range - (u - 1.2) * sp;
+  }
+  function neonSign(o) {
     var c = document.createElement("canvas"); c.width = 512; c.height = 128;
-    var x = c.getContext("2d"), tex = new THREE.CanvasTexture(c);
-    function draw() {
-      x.fillStyle = "#19120e"; x.fillRect(0, 0, 512, 128); x.textBaseline = "middle";
-      x.fillStyle = css(r.color); x.font = "700 38px 'Playfair Display', Georgia, serif"; x.fillText(r.code, 24, 64);
-      x.fillStyle = "#ece8e1"; x.font = "500 32px system-ui, sans-serif";
-      x.fillText(r.name.length > 20 ? r.name.slice(0, 19) + "…" : r.name, 104, 66);
-      tex.needsUpdate = true;
+    var x = c.getContext("2d"), tex = new THREE.CanvasTexture(c), lastT = -1;
+    function draw(t) {
+      x.shadowBlur = 0; x.fillStyle = "#19120e"; x.fillRect(0, 0, 512, 128); x.textBaseline = "middle";
+      var pulse = 0.5 + 0.5 * Math.sin(t * 3 + o.phase);
+      x.lineWidth = 3; x.strokeStyle = o.glow; x.globalAlpha = 0.55 + 0.35 * pulse; x.shadowColor = o.glow; x.shadowBlur = 10; x.strokeRect(4, 4, 504, 120); x.globalAlpha = 1;
+      x.shadowColor = o.glow; x.shadowBlur = 8 + 8 * pulse; x.fillStyle = o.prefixColor; x.font = o.prefixFont; x.fillText(o.prefix, 22, 64);
+      var x0 = o.x0, avail = 506 - x0;
+      x.save(); x.beginPath(); x.rect(x0 - 6, 8, 512 - x0, 112); x.clip();
+      x.font = o.font; var tw = x.measureText(o.text).width, off = pingpong(t + o.phase, tw - avail + 6);
+      x.shadowColor = o.glow; x.shadowBlur = 14 + 10 * pulse; x.fillStyle = o.color;
+      x.fillText(o.text, x0 - off, 66); x.shadowBlur = 5; x.fillText(o.text, x0 - off, 66);
+      x.restore(); tex.needsUpdate = true;
     }
-    draw();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
-    var m = mk(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: tex }));
+    draw(0);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { draw(0); });
+    var m = mk(new THREE.PlaneGeometry(o.w, o.w / 4), new THREE.MeshBasicMaterial({ map: tex }));
+    signs.push({ z: o.z, tick: function (t) { if (t === lastT) return; lastT = t; draw(t); } });
+    return m;
+  }
+  function labelPlane(r) {
+    var m = neonSign({ w: 2.2, z: r.z, phase: r.z * 0.37, glow: css(r.color), prefixColor: css(r.color), prefix: r.code, prefixFont: "700 38px 'Playfair Display', Georgia, serif",
+      x0: 104, font: "600 34px system-ui, sans-serif", color: "#fff1d6", text: r.name });
     m.position.set(r.side * 1.88, 3.1, r.z);
     m.rotation.y = r.side < 0 ? Math.PI / 2 : -Math.PI / 2;
     return m;
   }
+
   [-1, 1].forEach(function (side) {
     var tint = side < 0 ? WARMT : COOLT;
     var gaps = ROOMS.filter(function (r) { return r.side === side; }).sort(function (a, b) { return b.z - a.z; });
@@ -274,6 +296,8 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
   var B = {};
   var MEM = (content.rooms.filter(function (r) { return r.kind === "memories"; })[0] || { photos: [] }).photos || [];
   var texList = [];
+  var AMBSTEPS = (content.rooms.filter(function (r) { return r.kind === "ambition"; })[0] || { steps: [] }).steps || [];
+  var AMB = null, AMBS = 1;
   function photoTex(url, i) {
     var c = document.createElement("canvas"); c.width = 640; c.height = 480;
     var x = c.getContext("2d"), ph = placeholderPhoto(i);
@@ -391,17 +415,35 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     };
     return g;
   };
+  function stairLabel(text, color) {
+    var cv = document.createElement("canvas"); cv.width = 512; cv.height = 88;
+    var x = cv.getContext("2d"), tex = new THREE.CanvasTexture(cv); texList.push(tex);
+    function draw() {
+      x.fillStyle = "#2e2314"; x.fillRect(0, 0, 512, 88); x.textAlign = "center"; x.textBaseline = "middle";
+      var size = 56; x.font = "700 " + size + "px system-ui, sans-serif";
+      while (x.measureText(text).width > 470 && size > 20) { size -= 2; x.font = "700 " + size + "px system-ui, sans-serif"; }
+      x.shadowColor = color; x.shadowBlur = 16; x.fillStyle = "#fff1d6"; x.fillText(text, 256, 46); x.shadowBlur = 5; x.fillText(text, 256, 46); tex.needsUpdate = true;
+    }
+    draw();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+    return mk(new THREE.PlaneGeometry(1.45, 1.45 * 88 / 512), new THREE.MeshBasicMaterial({ map: tex }));
+  }
   B.ambition = function (c, s) {
     var g = new THREE.Group(), steps = [];
     for (var i = 0; i < 7; i++) {
-      var h = 0.35 + i * 0.4, geo = new THREE.BoxGeometry(0.55, h, 1.6);
+      var h = 0.3 + i * 0.3, geo = new THREE.BoxGeometry(0.55, h, 1.6);
       var m = mk(geo, lam(0x2e2314, c, 0.2)); m.position.set(s * (-1.8 + i * 0.6), h / 2, 0); g.add(m); steps.push(m);
       var e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: c })); e.position.copy(m.position); g.add(e);
+      if (AMBSTEPS[i]) {
+        var lb = stairLabel(AMBSTEPS[i], css(c));
+        lb.position.set(s * (-1.8 + i * 0.6) - s * 0.282, i === 0 ? 0.15 : h - 0.15, 0);
+        lb.rotation.y = -s * Math.PI / 2; g.add(lb);
+      }
     }
-    var star = mk(new THREE.OctahedronGeometry(0.28), basic(0xfff2d0)); star.position.set(s * 1.8, 3.3, 0); g.add(star);
+    AMB = g; AMBS = s;
     g.tick = function (t) {
       steps.forEach(function (m, i) { m.material.emissiveIntensity = 0.2 + 0.5 * Math.max(0, Math.sin(t * 2 - i * 0.6)); });
-      star.rotation.y = t; star.position.y = 3.3 + Math.sin(t * 1.5) * 0.1;
+      if (g.userData.trophy) g.userData.trophy.rotation.y = t * 0.9;
     };
     return g;
   };
@@ -448,6 +490,50 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     return g;
   };
 
+  /* Museum wall pictures: framed art with a small plaque, added from the admin (up to 8 per room). */
+  function plaque(text) {
+    var cv = document.createElement("canvas"); cv.width = 384; cv.height = 72;
+    var g = cv.getContext("2d"), tex = new THREE.CanvasTexture(cv); texList.push(tex);
+    function draw() {
+      g.fillStyle = "#19120e"; g.fillRect(0, 0, 384, 72); g.strokeStyle = "#c9973a"; g.lineWidth = 3; g.strokeRect(3, 3, 378, 66);
+      g.fillStyle = "#f3e6c8"; g.textAlign = "center"; g.textBaseline = "middle";
+      var size = 28; g.font = "500 " + size + "px 'Playfair Display', Georgia, serif";
+      while (g.measureText(text).width > 350 && size > 14) { size -= 2; g.font = "500 " + size + "px 'Playfair Display', Georgia, serif"; }
+      g.fillText(text, 192, 38); tex.needsUpdate = true;
+    }
+    draw();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+    return tex;
+  }
+  var frameMat = lam(0x3a2814, 0x1a1208, 0.3), goldMat = basic(0xc9973a), lampMat = basic(0xffe2b0);
+  function hangPicture(px, py, pz, rotY, w, h, photo, idx) {
+    var g = new THREE.Group(); g.position.set(px, py, pz); g.rotation.y = rotY;
+    g.add(mk(new THREE.BoxGeometry(w + 0.2, h + 0.2, 0.06), frameMat));
+    var gl = mk(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.07), goldMat); gl.position.z = -0.002; g.add(gl);
+    var pic = mk(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: photoTex(photo.url, idx) })); pic.position.z = 0.04; g.add(pic);
+    var lamp = mk(new THREE.BoxGeometry(Math.min(0.7, w * 0.5), 0.03, 0.08), lampMat); lamp.position.set(0, h / 2 + 0.2, 0.06); g.add(lamp);
+    if (photo.caption) {
+      var pl = mk(new THREE.PlaneGeometry(0.9, 0.9 * 72 / 384), new THREE.MeshBasicMaterial({ map: plaque(photo.caption) }));
+      pl.position.set(0, -h / 2 - 0.3, 0.04); g.add(pl);
+    }
+    scene.add(g);
+  }
+  function hangGallery(r) {
+    var s = r.side, P = r.walls || [];
+    var bx = s * 9.96, fz = r.z - 3.16, nz = r.z + 3.16, cxw = s * 2.14;
+    var slots = [
+      [bx, 1.9, r.z, -s * Math.PI / 2, 2.0, 1.5],
+      [bx, 1.85, r.z - 2.15, -s * Math.PI / 2, 1.6, 1.2],
+      [bx, 1.85, r.z + 2.15, -s * Math.PI / 2, 1.6, 1.2],
+      [s * 4.3, 1.85, fz, 0, 1.6, 1.2],
+      [s * 7.7, 1.85, fz, 0, 1.6, 1.2],
+      [s * 4.3, 1.85, nz, Math.PI, 1.6, 1.2],
+      [s * 7.7, 1.85, nz, Math.PI, 1.6, 1.2],
+      [cxw, 1.85, r.z - 2.2, s * Math.PI / 2, 1.3, 1.0]
+    ];
+    P.slice(0, 8).forEach(function (p, i) { var sl = slots[i]; hangPicture(sl[0], sl[1], sl[2], sl[3], sl[4], sl[5], p, i); });
+  }
+
   var ticking = [];
   ROOMS.forEach(function (r) {
     var s = r.side, col = new THREE.Color(r.color);
@@ -460,6 +546,7 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     [-1, 1].forEach(function (k) {
       var sw = mk(new THREE.PlaneGeometry(w, h), wm); sw.position.set(cx, h / 2, r.z + k * d / 2); scene.add(sw);
     });
+    hangGallery(r);
     var pl = new THREE.PointLight(r.color, 1.3, 13); pl.position.set(s * 6.2, 3.1, r.z); scene.add(pl);
     var obj = B[r.kind](r.color, s);
     obj.position.set(s * 6.4, 0, r.z); scene.add(obj);
@@ -468,19 +555,9 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
 
   /* ---------- Dustbins ---------- */
   var binPos = [], binHits = [], binRay = new THREE.Raycaster(), binNdc = new THREE.Vector2();
-  function binLabel(title) {
-    var c = document.createElement("canvas"); c.width = 512; c.height = 128;
-    var x = c.getContext("2d"), tex = new THREE.CanvasTexture(c);
-    function draw() {
-      x.fillStyle = "#19120e"; x.fillRect(0, 0, 512, 128); x.textBaseline = "middle";
-      x.fillStyle = "#ffe2b0"; x.font = "700 30px system-ui, sans-serif"; x.fillText("BIN", 22, 64);
-      x.fillStyle = "#ece8e1"; x.font = "500 31px 'Playfair Display', Georgia, serif";
-      x.fillText(title.length > 22 ? title.slice(0, 21) + "…" : title, 108, 66);
-      tex.needsUpdate = true;
-    }
-    draw();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
-    return mk(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshBasicMaterial({ map: tex }));
+  function binLabel(title, z) {
+    return neonSign({ w: 1.5, z: z, phase: z * 0.41, glow: "#ffb347", prefixColor: "#ffe2b0", prefix: "BIN", prefixFont: "700 30px system-ui, sans-serif",
+      x0: 108, font: "500 31px 'Playfair Display', Georgia, serif", color: "#fff1d6", text: title });
   }
   BINS.forEach(function (b, i) {
     var x = b.side * 1.38, g = new THREE.Group(), papers = [];
@@ -498,7 +575,7 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
       pp.userData.y = pp.position.y; papers.push(pp); g.add(pp);
     }
     var ring = floorRing(0xffe2b0, 0.55); g.add(ring);
-    var lab = binLabel(b.title); lab.position.set(0, 1.3, 0); lab.rotation.y = b.side < 0 ? Math.PI / 2 : -Math.PI / 2; g.add(lab);
+    var lab = binLabel(b.title, b.z); lab.position.set(0, 1.3, 0); lab.rotation.y = b.side < 0 ? Math.PI / 2 : -Math.PI / 2; g.add(lab);
     var hit = mk(new THREE.CylinderGeometry(0.55, 0.55, 1.6, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
     hit.position.y = 0.8; hit.userData.bin = i; g.add(hit); binHits.push(hit);
     g.tick = function (t) {
@@ -615,6 +692,29 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
       k.tick = function (t) { k.position.y = Math.abs(Math.sin(t * 9 + i)) * 0.006; };
       ticking.push({ z: zk, obj: k });
     });
+
+    /* On the top stair of the Ambitions room: the new self holding a trophy. */
+    function triumphant() {
+      var g = new THREE.Group(), gold = "#e0a02a";
+      [-1, 1].forEach(function (s) { g.add(limb(new V(s * 0.1, 0.52, 0), new V(s * 0.11, 0.07, 0), 0.15, mPants)); shoe(g, s * 0.11, 0.04, 0.04);
+        var sho = new V(s * 0.3, 1.05, 0), el = new V(s * 0.38, 1.32, 0.03), ha = new V(s * 0.14, 1.66, 0.06);
+        g.add(limb(sho, el, 0.12, mSkin)); g.add(limb(el, ha, 0.11, mSkin)); hand(g, ha); });
+      var torso = mk(new THREE.BoxGeometry(0.5, 0.6, 0.28), shirtMats(gold, "#1a1206", F.newLabel, 4)); torso.position.set(0, 0.82, 0); g.add(torso);
+      head(g, 0, 1.34, 0.02, "happy");
+      var mGold = lam(0xe8b030, 0x6b4a08, 0.7), cup = new THREE.Group(); cup.position.set(0, 1.74, 0.06);
+      var bowl = mk(new THREE.CylinderGeometry(0.17, 0.09, 0.24, 18), mGold); bowl.position.y = 0.2; cup.add(bowl);
+      var stem = mk(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 10), mGold); stem.position.y = 0.02; cup.add(stem);
+      var base = mk(new THREE.BoxGeometry(0.2, 0.04, 0.2), mGold); base.position.y = -0.05; cup.add(base);
+      [-1, 1].forEach(function (s) { var hd = mk(new THREE.TorusGeometry(0.07, 0.015, 6, 14), mGold); hd.position.set(s * 0.19, 0.22, 0); cup.add(hd); });
+      g.add(cup); g.userData.cup = cup;
+      return g;
+    }
+    if (AMB) {
+      var tri = triumphant(); tri.scale.setScalar(0.75);
+      tri.position.set(AMBS * 1.8, 2.1, 0); tri.rotation.y = -AMBS * Math.PI / 2; AMB.add(tri);
+      AMB.userData.trophy = tri.userData.cup;
+      var tl = new THREE.PointLight(0xffd9a0, 0.9, 5); tl.position.set(AMBS * 1.2, 3.3, 0); AMB.add(tl);
+    }
 
     /* At the very end: the new self stands over the old self. */
     var MZ = -67.2, mon = new THREE.Group(); mon.position.set(0, 0, MZ);
@@ -913,6 +1013,8 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     for (var j = 0; j < ticking.length; j++) {
       if (Math.abs(ticking[j].z - state.z) < 24) ticking[j].obj.tick(reduce ? 0 : t);
     }
+
+    for (var sg = 0; sg < signs.length; sg++) { if (Math.abs(signs[sg].z - state.z) < 24) signs[sg].tick(reduce ? 0 : t); }
 
     var speed = Math.hypot(state.x - prevX, state.z - prevZ) / Math.max(dt, 0.001); prevX = state.x; prevZ = state.z;
     bobPh += speed * dt * 2.6;
