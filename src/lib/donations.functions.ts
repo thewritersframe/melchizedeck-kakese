@@ -20,9 +20,13 @@ function serverClient() {
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
     VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
   });
-  return createClient<Database>(url, key, {
+  // The donations table only accepts inserts from the service role, so use it when the host provides one for this project.
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const useService = !!serviceKey && (!process.env.SUPABASE_URL || process.env.SUPABASE_URL === url);
+  const useKey = useService ? (serviceKey as string) : key;
+  return createClient<Database>(url, useKey, {
     auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
-    global: { fetch: makeFetch(key) },
+    global: { fetch: makeFetch(useKey) },
   });
 }
 
@@ -71,7 +75,10 @@ export const startDonation = createServerFn({ method: "POST" })
       provider: "selcom",
       status: "pending",
     });
-    if (error) throw new Error("Could not start the payment. Please try again.");
+    if (error) {
+      console.error("[donation] insert failed:", error.message);
+      throw new Error(`Could not start the payment (${error.message}). Please try again.`);
+    }
 
     const { readSelcomCreds, createSelcomCheckoutOrder, buildReturnUrls } = await import(
       "@/lib/selcom.server"
