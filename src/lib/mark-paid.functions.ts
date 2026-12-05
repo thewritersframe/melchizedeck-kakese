@@ -10,9 +10,7 @@ export const markOrderPaid = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
 
     if (data.kind === "donation") {
-      const { getAdminDb } = await import("@/lib/admin-db.server");
-    const supabaseAdmin = await getAdminDb();
-      const { error } = await supabaseAdmin.from("donations").update({ status: "paid", provider_ref: "manual", paid_at: now }).eq("id", data.id).neq("status", "paid");
+      const { error } = await client.from("donations").update({ status: "paid", provider_ref: "manual", paid_at: now }).eq("id", data.id).neq("status", "paid");
       if (error) throw new Error(`Could not mark the contribution as paid (${error.message}).`);
       return { ok: true };
     }
