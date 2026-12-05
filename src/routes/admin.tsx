@@ -16,6 +16,7 @@ import { Loader2, Trash2, Plus, Upload, LogOut, ImageIcon } from "lucide-react";
 import { BlocksEditor } from "@/components/admin/BlocksEditor";
 import { FONT_OPTIONS, FONT_GROUPS, findFont } from "@/lib/fonts";
 import { BookFileField } from "@/components/admin/BookFileField";
+import { MarkPaidButton } from "@/components/admin/MarkPaidButton";
 import { PaletteAssistant } from "@/components/admin/PaletteAssistant";
 import { NewsletterComposer } from "@/components/admin/NewsletterComposer";
 import { MIND_SECTIONS, readPairs, type MindPair } from "@/lib/mind";
@@ -1007,6 +1008,7 @@ function PaymentsSettings() {
               <span className="font-medium text-cream">{p.item_title ?? "—"}</span>
               <span className="text-muted-foreground">{p.email}</span>
               <span className="text-muted-foreground">{p.amount} {p.currency}</span>
+              {p.status !== "paid" && <MarkPaidButton kind="purchase" id={p.id} onDone={() => qc.invalidateQueries({ queryKey: ["admin-purchases"] })} />}
               <span className="ml-auto text-xs text-muted-foreground">{new Date(p.created_at).toLocaleString()}</span>
             </div>
           ))}
@@ -1024,6 +1026,7 @@ function PaymentsSettings() {
               <span className="font-medium text-cream">{d.name ?? "Anonymous"}</span>
               <span className="text-muted-foreground">{d.email}</span>
               <span className="text-gold">{d.amount} {d.currency}</span>
+              {d.status !== "paid" && <MarkPaidButton kind="donation" id={d.id} onDone={() => qc.invalidateQueries({ queryKey: ["admin-donations"] })} />}
               {d.message && <span className="text-muted-foreground italic">“{d.message}”</span>}
               <span className="ml-auto text-xs text-muted-foreground">{new Date(d.created_at).toLocaleString()}</span>
             </div>
