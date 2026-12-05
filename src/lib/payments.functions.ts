@@ -152,11 +152,13 @@ export const listUnlocks = createServerFn({ method: "POST" })
     const email = normEmail(data.email);
     if (!email.includes("@")) return { itemIds: [] as string[], bundleExpiresAt: null as string | null };
     const supabase = serverClient();
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows } = await supabaseAdmin
+    const { getAdminDb } = await import("@/lib/admin-db.server");
+    const supabaseAdmin = await getAdminDb();
+    const { data: rows, error: unlockErr } = await supabaseAdmin
       .from("unlocks")
       .select("item_id, expires_at")
       .eq("email", email);
+    if (unlockErr) throw new Error(`Could not check your access (${unlockErr.message}).`);
     const now = Date.now();
     const itemIds = (rows ?? [])
       .filter((r) => !r.expires_at || new Date(r.expires_at).getTime() > now)
@@ -195,7 +197,8 @@ export const claimBundlePick = createServerFn({ method: "POST" })
     const pay = (settings?.value ?? {}) as { bundle_free_picks?: number };
     const freePicks = Math.max(0, Number(pay.bundle_free_picks ?? 1));
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { getAdminDb } = await import("@/lib/admin-db.server");
+    const supabaseAdmin = await getAdminDb();
     // Caller must prove ownership of the paid bundle purchase via its order reference.
     const { data: bundle } = await supabaseAdmin
       .from("purchases")
