@@ -12,6 +12,9 @@ import { UnlockDialog } from "@/components/site/UnlockDialog";
 import { ExpandableText } from "@/components/site/ExpandableText";
 import { PriceTag } from "@/components/site/PriceTag";
 import { DownloadButton } from "@/components/site/DownloadButton";
+
+// Turn this on once the server has the key it needs to hand out private PDF files.
+const SHOW_PDF_DOWNLOAD = false;
 import { Lock, Unlock, Gift, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -142,7 +145,7 @@ const { data: reviewSummaries } = useReviewSummaries(itemIds);
                         <a href={m.notify_url ?? "/#newsletter"} className="inline-flex items-center rounded-md bg-gold px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90">Notify Me</a>
                       ) : (
                         <>
-                          {m.pdf_path && <DownloadButton itemId={b.id} email={email} />}
+                          {SHOW_PDF_DOWNLOAD && m.pdf_path && <DownloadButton itemId={b.id} email={email} />}
                           {m.buy_url && <a href={m.buy_url} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-md bg-gold px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90">Buy Now</a>}
                           {m.sample_url && <a href={m.sample_url} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-md border border-border/60 px-3 py-1.5 text-xs font-medium text-cream hover:border-gold/60">Read Sample</a>}
                           {m.review_url && <a href={m.review_url} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-md border border-border/60 px-3 py-1.5 text-xs font-medium text-cream hover:border-gold/60">Leave a Review</a>}
