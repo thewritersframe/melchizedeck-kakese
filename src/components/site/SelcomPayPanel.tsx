@@ -105,10 +105,7 @@ export function SelcomPayPanel({ info }: { info: PayInstructions }) {
       </div>
 
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        After paying, keep your SMS confirmation. Access is confirmed automatically once the
-        payment clears; if it takes longer than a few minutes, reply to your receipt email with
-        the reference above.
-      </p>
+        After paying, keep your SMS confirmation and the reference above. Access is unlocked once your payment is verified, which can take a little while for manual payments. If it takes longer, reply to your receipt email or message me with the reference.</p>
     </div>
   );
 }
