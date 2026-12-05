@@ -17,6 +17,7 @@ export function NewsletterForm() {
     try {
       const input = submissionSchema.parse({ type: "subscription", email });
       const result = await send({ data: input });
+      try { window.localStorage.setItem("mk_subscribed", "1"); window.dispatchEvent(new Event("mk-subscribed")); } catch { /* storage unavailable */ }
       if ("alreadySubscribed" in result && result.alreadySubscribed) toast.success("You're already subscribed!");
       else {
       toast.success("Thanks — you're on the list.");
