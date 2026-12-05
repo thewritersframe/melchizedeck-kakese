@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Lock, X, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
-import { startCheckout } from "@/lib/payments.functions";
+import { listUnlocks, startCheckout } from "@/lib/payments.functions";
 import { setStoredEmail, storePaymentReference } from "@/lib/locks";
 import { useLocalPrice } from "@/lib/currency";
 import { SelcomPayPanel, type PayInstructions } from "@/components/site/SelcomPayPanel";
@@ -24,6 +24,25 @@ export function UnlockDialog({ item, onClose, price, itemPrice, itemCurrency, sy
   const [phone, setPhone] = useState("");
   const [manual, setManual] = useState<PayInstructions | null>(null);
   const start = useServerFn(startCheckout);
+  const check = useServerFn(listUnlocks);
+  const [restoring, setRestoring] = useState(false);
+  async function restore() {
+    const e = email.trim().toLowerCase();
+    if (!e.includes("@")) { toast.error("Enter the email you paid with."); return; }
+    setRestoring(true);
+    try {
+      const r = await check({ data: { email: e } });
+      if (r.itemIds.includes(item.id)) {
+        setStoredEmail(e);
+        await qc.invalidateQueries({ queryKey: ["unlocks"] });
+        toast.success("Welcome back. Your access is restored.");
+        onClose();
+      } else {
+        toast.error("No confirmed payment found for this email yet. If you paid manually, access opens once your payment is verified.");
+      }
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Could not check right now."); }
+    finally { setRestoring(false); }
+  }
   const qc = useQueryClient();
 
   const go = useMutation({
@@ -102,8 +121,11 @@ export function UnlockDialog({ item, onClose, price, itemPrice, itemCurrency, sy
           {go.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}
           Continue to payment
         </Button>
+        <Button variant="outline" className="mt-3 w-full" disabled={restoring || !email.includes("@")} onClick={restore}>
+          {restoring && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} I already paid. Restore my access
+        </Button>
         <p className="mt-3 text-[11px] text-muted-foreground">
-          Payments are processed by Selcom. Access is tied to your email — enter the same email later to restore access.
+          Payments are processed by Selcom. Access is tied to your email. Enter the email you paid with and tap "Restore my access" on any device.
         </p>
         </>
         )}

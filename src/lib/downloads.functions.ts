@@ -5,7 +5,8 @@ import { z } from "zod";
 export const getBookDownload = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ itemId: z.string().uuid(), email: z.string().max(255).optional() }).parse(input))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { getAdminDb } = await import("@/lib/admin-db.server");
+    const supabaseAdmin = await getAdminDb();
     const { data: item } = await supabaseAdmin.from("content_items").select("id, title, meta, published").eq("id", data.itemId).maybeSingle();
     if (!item || !item.published) throw new Error("This book is not available.");
     const meta = (item.meta ?? {}) as { pdf_path?: string; locked?: boolean };

@@ -45,7 +45,8 @@ export const Route = createFileRoute("/api/public/selcom/webhook")({
         const result = String(payload.result ?? payload.status ?? "").toUpperCase();
         if (!orderRef) return new Response("Missing order_id", { status: 400 });
 
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { getAdminDb } = await import("@/lib/admin-db.server");
+    const supabaseAdmin = await getAdminDb();
 
         const succeeded = result === "SUCCESS" || result === "PAID" || result === "COMPLETED";
 
