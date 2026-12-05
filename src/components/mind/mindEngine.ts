@@ -2,7 +2,9 @@
 /* The Inside My Mind walk: plain three.js (r128), ported unchanged from the approved design. Only colours, words and the page it sits in differ. */
 import * as THREE from "three";
 
-export function runMindWalk(root: HTMLElement, content: any): () => void {
+export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () => void {
+  hooks = hooks || { isSubscriber: function () { return false; }, subscribe: function () { return Promise.reject(new Error("no")); } };
+  var subscribed = false; try { subscribed = !!hooks.isSubscriber(); } catch (e) {}
   var cleanups = [], alive = true;
   function listen(t, e, f, o) { t.addEventListener(e, f, o); cleanups.push(function () { t.removeEventListener(e, f, o); }); }
   var reduce = false;
@@ -29,7 +31,7 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
 
   // reset anything a previous run left in the page (React strict mode runs effects twice in dev)
   ["intro"].forEach(function (id) { var e = root.querySelector("#" + id); if (e) e.hidden = false; });
-  ["card", "bin", "textview"].forEach(function (id) { var e = root.querySelector("#" + id); if (e) e.hidden = true; });
+  ["card", "bin", "textview", "navs", "gate", "notice"].forEach(function (id) { var e = root.querySelector("#" + id); if (e) e.hidden = true; });
   var mp = root.querySelector("#map"); if (mp) mp.textContent = "";
   var stg = root.querySelector("#stage"); if (stg) { stg.hidden = false; stg.textContent = ""; }
   var hd = root.querySelector(".hud"); if (hd) hd.hidden = false;
@@ -45,6 +47,7 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     setT(".tip", ui.hint);
     setT("#intro .eyebrow", cIntro.eyebrow); setT("#intro h1", cIntro.title); setT("#introBody", cIntro.body);
     setT("#enter", cIntro.enter);
+    setT("#prev", "‹"); setT("#next", "›");
     setT("#legendUp", ui.legendUp); setT("#legendDown", ui.legendDown);
     var ct = $("contact"); ct.textContent = "";
     var em = document.createElement("a"); em.href = "mailto:" + cEnd.email; em.textContent = cEnd.email; ct.appendChild(em);
@@ -70,10 +73,11 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
       var a = document.createElement("article"); a.style.setProperty("--c", css(r.color));
       var e = document.createElement("p"); e.className = "eyebrow"; e.textContent = r.code + " · " + r.place;
       var h = document.createElement("h2"); h.textContent = r.name;
-      var t = document.createElement("p"); t.textContent = r.text;
-      var m = document.createElement("p"); m.className = "meaning"; m.textContent = r.meaning;
+      var lockedTv = r.kind === "drafts" && !subscribed;
+      var t = document.createElement("p"); t.textContent = lockedTv ? "This room is for subscribers. Subscribe in the footer, then come back to read it." : r.text;
+      var m = document.createElement("p"); m.className = "meaning"; m.textContent = lockedTv ? "" : r.meaning;
       a.appendChild(e); a.appendChild(h); a.appendChild(t); a.appendChild(m);
-      (r.photos || []).forEach(function (ph) { if (ph.caption) { var cp = document.createElement("p"); cp.className = "meaning"; cp.textContent = ph.caption; a.appendChild(cp); } });
+      (lockedTv ? [] : (r.photos || [])).forEach(function (ph) { if (ph.caption) { var cp = document.createElement("p"); cp.className = "meaning"; cp.textContent = ph.caption; a.appendChild(cp); } });
       host.appendChild(a);
     });
     var gb = document.createElement("p"); gb.className = "group"; gb.textContent = cTxt.binsHeading; host.appendChild(gb);
@@ -585,7 +589,23 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     scene.add(g); binPos.push({ x: x, z: b.z }); ticking.push({ z: b.z, obj: g });
   });
 
+  /* ---------- The subscribers-only door ---------- */
+  var lockGate = null;
+  ROOMS.forEach(function (r) {
+    if (r.kind !== "drafts" || subscribed) return;
+    var g = new THREE.Group(), face = r.side < 0 ? Math.PI / 2 : -Math.PI / 2;
+    var panel = mk(new THREE.PlaneGeometry(2.3, 2.5), new THREE.MeshBasicMaterial({ color: 0x14100c, transparent: true, opacity: 0.86, side: THREE.DoubleSide }));
+    panel.position.set(r.side * 1.93, 1.3, r.z); panel.rotation.y = face; g.add(panel);
+    var sg = neonSign({ w: 1.9, z: r.z, phase: 2.1, glow: "#ffb347", prefixColor: "#ffe2b0", prefix: "KEY", prefixFont: "700 30px system-ui, sans-serif",
+      x0: 128, font: "600 30px system-ui, sans-serif", color: "#fff1d6", text: "SUBSCRIBERS ONLY" });
+    sg.position.set(r.side * 1.86, 1.3, r.z); sg.rotation.y = face; g.add(sg);
+    var hit = mk(new THREE.PlaneGeometry(2.4, 2.6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    hit.position.set(r.side * 1.84, 1.3, r.z); hit.rotation.y = face; hit.userData.gate = true; g.add(hit); binHits.push(hit);
+    scene.add(g); lockGate = { group: g, hit: hit, room: r };
+  });
+
   /* ---------- Cartoon selves: the habits arrested at each dustbin, and the new self standing on the old one at the end ---------- */
+  var makeOfficer = null;
   (function cartoonSelves() {
     function hexNum(s, d) { var n = parseInt(String(s || "").replace("#", ""), 16); return isNaN(n) ? d : n; }
     function hexCss(n) { return "#" + n.toString(16).padStart(6, "0"); }
@@ -684,6 +704,7 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
 
     /* One arrested habit at each dustbin: the figure kneels with hands up, an officer aims at him. The label is on his shirt. */
     
+    makeOfficer = officer;
     BINS.forEach(function (b, i) {
       var x = b.side * 1.45, zo = b.z - 0.6, zk = b.z - 1.8;
       var k = kneeler(b.word); k.position.set(x, 0, zk); scene.add(k);
@@ -773,6 +794,7 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     for (var i = 0; i < NR; i++) {
       var r = ROOMS[i];
       if ((x < 0 ? -1 : 1) !== r.side) continue;
+      if (r.kind === "drafts" && !subscribed) continue;
       var dz = Math.abs(z - r.z);
       if (ax <= 2.5 && dz <= 0.95) return true;
       if (ax >= 2.3 && ax <= 9.5 && dz <= 2.8) return true;
@@ -809,7 +831,7 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     binNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     binRay.setFromCamera(binNdc, camera);
     var hits = binRay.intersectObjects(binHits, false);
-    if (hits.length && hits[0].distance < 9) openBin(hits[0].object.userData.bin);
+    if (hits.length && hits[0].distance < 9) { var ho = hits[0].object; if (ho.userData.gate) openGate("room"); else openBin(ho.userData.bin); }
   }
   var cv = renderer.domElement, ptrs = new Map(), pinch0 = 0, zoom0 = 1, dragging = false, lastT = 0;
   function setZoom(z) { zoom = clamp(z, 0.75, 2.4); camera.fov = baseFov / zoom; camera.updateProjectionMatrix(); }
@@ -822,7 +844,7 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     } else { dragging = true; lastT = performance.now(); velF = 0; velY = 0; }
   });
   cv.addEventListener("pointermove", function (e) {
-    var p = ptrs.get(e.pointerId); if (!p) return;
+    var p = ptrs.get(e.pointerId); if (!p || frozen) return;
     var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; tapMoved += Math.abs(dx) + Math.abs(dy);
     if (ptrs.size === 2) {
       var a = Array.from(ptrs.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
@@ -846,12 +868,14 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
   cv.addEventListener("pointerup", release); cv.addEventListener("pointercancel", release);
   cv.addEventListener("wheel", function (e) {
     e.preventDefault();
+    if (frozen) return;
     if (e.ctrlKey) { setZoom(zoom * Math.exp(-e.deltaY * 0.01)); return; }
     cancelAuto();
     velF = clamp(velF + clamp(e.deltaY, -120, 120) * 0.04, -6, 6);
     velY = clamp(velY - e.deltaX * 0.01, -3, 3);
   }, { passive: false });
   listen(window, "keydown", function (e) {
+    if (frozen) return;
     if (e.ctrlKey || e.metaKey || e.altKey || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
     if (!$("bin").hidden && e.key === "Escape") { closeBin(); return; }
     if (!textview.hidden) { if (e.key === "Escape") showText(false); return; }
@@ -869,8 +893,9 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
   function pose(i) {
     if (i < 0) return { x: 0, z: -1, yaw: 0 };
     if (i >= NR) return { x: 0, z: -64, yaw: 0 };
-    var r = ROOMS[i];
-    return { x: r.side * 3.4, z: r.z, yaw: r.side < 0 ? Math.PI / 2 : -Math.PI / 2 };
+    var r = ROOMS[i], face = r.side < 0 ? Math.PI / 2 : -Math.PI / 2;
+    if (r.kind === "drafts" && !subscribed) return { x: 0, z: r.z, yaw: face };
+    return { x: r.side * 3.4, z: r.z, yaw: face };
   }
   function tween(s, my) {
     return new Promise(function (res) {
@@ -905,11 +930,13 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     return steps;
   }
   async function go(idx) {
+    if (frozen) return;
     idx = clamp(idx, -1, NR);
     var my = ++token; moving = true; velF = 0; velY = 0;
     var steps = plan(pose(idx));
     for (var i = 0; i < steps.length; i++) { var ok = await tween(steps[i], my); if (!ok) return; }
     moving = false;
+    if (idx >= 0 && idx < NR && ROOMS[idx].kind === "drafts" && !subscribed) openGate("room");
   }
   function nextIdx() {
     if (zone >= 0) return zone + 1 > NR ? -1 : zone + 1;
@@ -941,6 +968,8 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     card.style.setProperty("--room", css(r.color));
     root.style.setProperty("--room", css(r.color));
   }
+  var capTimer = 0;
+  function showCaption(txt) { var c = $("rtitle"); if (!c || !started) return; c.textContent = txt; c.classList.add("show"); clearTimeout(capTimer); capTimer = setTimeout(function () { c.classList.remove("show"); }, 2600); }
   function fill(z) {
     var r = z >= 0 ? ALL[z] : CORRIDOR;
     $("eyebrow").textContent = r.corridor || r.exit ? r.hemi : r.code + " · " + r.hemi;
@@ -949,8 +978,10 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     $("text").textContent = r.text;
     $("meaning").textContent = r.meaning; $("meaning").hidden = !r.meaning;
     $("contact").hidden = !r.exit;
-    $("next").textContent = z === NR ? ui.backToEntrance : ui.next;
-    $("prev").textContent = z === 0 ? ui.toEntrance : ui.prev;
+    var nl = z === NR ? ui.backToEntrance : ui.next, pl = z === 0 ? ui.toEntrance : ui.prev;
+    $("next").setAttribute("aria-label", nl); $("next").title = nl; $("prev").setAttribute("aria-label", pl); $("prev").title = pl;
+    card.classList.toggle("exit", !!r.exit);
+    showCaption(r.name);
   }
   function swapCard() {
     clearTimeout(zoneTimer);
@@ -964,7 +995,7 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     paint(); if (started) swapCard();
   }
   $("enter").addEventListener("click", function () {
-    started = true; intro.hidden = true; card.hidden = false; fill(zone); body.classList.remove("hide"); paint();
+    started = true; intro.hidden = true; card.hidden = false; $("navs").hidden = false; fill(zone); body.classList.remove("hide"); paint();
   });
   $("next").addEventListener("click", function () { go(nextIdx()); });
   $("prev").addEventListener("click", function () { go(prevIdx()); });
@@ -982,6 +1013,55 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
   function closeBin() { $("bin").hidden = true; }
   $("binClose").addEventListener("click", closeBin);
 
+  /* ---------- Subscribers-only door, time check and officers ---------- */
+  var WARN_AT = 300, END_AT = 600; /* seconds of active walking before the officers warn, then close the walk */
+  var gateEl = $("gate"), gateMode = "", frozen = false, active = 0, lastInput = performance.now(), warned = false, noticeTimer = 0, helpers = [], lastPrompt = 0;
+  function notice(txt, ms) { var n = $("notice"); if (!n) return; n.textContent = txt; n.hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(function () { n.hidden = true; }, ms || 7000); }
+  function spawnOfficers(n) {
+    if (!makeOfficer) return;
+    var fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw), rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
+    for (var i = 0; i < n; i++) {
+      var side = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
+      var ox = state.x + fx * 2.6 + rx * side * 1.0, oz = state.z + fz * 2.6 + rz * side * 1.0;
+      var o = makeOfficer(); o.position.set(ox, 0, oz); o.rotation.y = Math.atan2(state.x - ox, state.z - oz);
+      scene.add(o); helpers.push(o);
+    }
+  }
+  function clearOfficers() { helpers.forEach(function (o) { scene.remove(o); }); helpers = []; }
+  function openGate(mode) {
+    if (!gateEl) return;
+    gateMode = mode; lastPrompt = performance.now();
+    var room = mode === "room";
+    $("gateEyebrow").textContent = room ? "Subscribers only" : "Time's up";
+    $("gateTitle").textContent = room ? "This room opens for subscribers" : "Please subscribe first, then come back";
+    $("gateText").textContent = room
+      ? "Ideas still forming are kept for the people who follow along. Subscribe with your email and the door opens."
+      : "You have been inside my mind for ten minutes, so the officers are closing the walk. Subscribe with your email, and you can come back and stay as long as you like.";
+    $("gateGo").textContent = room ? "Subscribe and open the door" : "Subscribe and come back";
+    $("gateLater").hidden = !room; $("gateClassic").hidden = room;
+    $("gateMsg").textContent = "";
+    gateEl.hidden = false; velF = 0; velY = 0;
+  }
+  function onSubscribed() {
+    if (subscribed) return;
+    subscribed = true;
+    if (lockGate) { scene.remove(lockGate.group); var k = binHits.indexOf(lockGate.hit); if (k >= 0) binHits.splice(k, 1); lockGate = null; }
+    var was = gateMode; gateEl.hidden = true; gateMode = "";
+    clearOfficers(); frozen = false; active = 0; warned = false;
+    notice(was === "timeup" ? "Welcome back. Walk as long as you like." : "The door is open. Welcome in.", 6000);
+  }
+  listen(window, "mk-subscribed", onSubscribed);
+  $("gateForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var em = $("gateEmail").value.trim(), btn = $("gateGo");
+    if (em.indexOf("@") < 1) { $("gateMsg").textContent = "Please enter a valid email."; return; }
+    btn.disabled = true; $("gateMsg").textContent = "One moment…";
+    hooks.subscribe(em).then(function () { btn.disabled = false; $("gateEmail").value = ""; onSubscribed(); },
+      function () { btn.disabled = false; $("gateMsg").textContent = "Could not subscribe. Check your email and try again."; });
+  });
+  $("gateLater").addEventListener("click", function () { gateEl.hidden = true; gateMode = ""; });
+  ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach(function (n) { listen(root, n, function () { lastInput = performance.now(); }, { passive: true }); });
+
   fill(-1); paint();
 
   /* ---------- Render loop ---------- */
@@ -990,11 +1070,17 @@ export function runMindWalk(root: HTMLElement, content: any): () => void {
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
     var t = now / 1000;
 
-    if (!dragging && !moving) {
+    if (started && !subscribed && !frozen && !document.hidden) {
+      if (moving || now - lastInput < 20000) active += dt;
+      if (!warned && active >= WARN_AT) { warned = true; spawnOfficers(2); notice("Officer: time check. You have been wandering for five minutes. The walk closes at ten, unless you subscribe.", 9000); setTimeout(clearOfficers, 9000); }
+      if (active >= END_AT) { frozen = true; cancelAuto(); velF = 0; velY = 0; clearOfficers(); spawnOfficers(3); openGate("timeup"); }
+    }
+    if (lockGate && !frozen && gateEl.hidden && now - lastPrompt > 15000 && Math.abs(state.z - lockGate.room.z) < 1.0 && Math.abs(state.x) > 1.0 && (state.x < 0 ? -1 : 1) === lockGate.room.side) openGate("room");
+    if (!frozen && !dragging && !moving) {
       if (velF) { if (!moveForward(velF * dt)) velF = 0; velF *= Math.exp(-4 * dt); if (Math.abs(velF) < 0.02) velF = 0; }
       if (velY) { state.yaw += velY * dt; velY *= Math.exp(-5 * dt); if (Math.abs(velY) < 0.01) velY = 0; }
     }
-    if (!moving) {
+    if (!moving && !frozen) {
       if (keys.arrowup || keys.w) moveForward(2.2 * dt);
       if (keys.arrowdown || keys.s) moveForward(-1.8 * dt);
       if (keys.arrowleft || keys.a) state.yaw += 1.3 * dt;
