@@ -1,6 +1,11 @@
 import { useEffect, useRef } from "react";
 import type { MindContent } from "@/lib/mind";
+import { useServerFn } from "@tanstack/react-start";
+import { submitWebsiteForm } from "@/lib/form-submissions.functions";
+import { submissionSchema } from "@/lib/form-submissions";
 import { runMindWalk } from "./mindEngine";
+
+const SUB_KEY = "mk_subscribed";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Shadows+Into+Light&display=swap";
 
@@ -69,7 +74,7 @@ const CSS = `
 .mw .contact { display: flex; flex-direction: column; gap: 4px; font: 400 14px/1.4 var(--mono); color: var(--muted); border: 1px dashed var(--line); padding: 8px 10px; border-radius: 8px; }
 .mw .body .actions { margin-top: 2px; }
 .mw .card button { min-height: 34px; padding: 7px 14px; font-size: 15px; }
-.mw .bin { position: absolute; z-index: 4; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; width: min(560px, 100%); max-height: 72vh; overflow-y: auto; background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 24px; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; }
+.mw .bin, .mw .gate { position: absolute; z-index: 4; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; width: min(560px, 100%); max-height: 72vh; overflow-y: auto; background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 24px; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; }
 .mw .bin h2 { margin: 0; font: 500 clamp(26px, 5vw, 34px)/1.1 var(--display); text-wrap: balance; }
 .mw .bin .place { margin: 0; font: 400 14px/1.4 var(--mono); color: var(--muted); }
 .mw .bin ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -86,6 +91,26 @@ const CSS = `
 .mw .textview p { margin: 0; max-width: 62ch; }
 .mw .textview .meaning { font: italic 400 17px/1.45 var(--display); color: var(--muted); }
 .mw .textview .group { margin: 0; font: 400 14px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.mw .hud { padding-block-end: 8px; }
+.mw .card { width: min(340px, 100%); padding: 6px 12px 8px; border-radius: 16px; gap: 2px; }
+.mw .legend { font-size: 11px; margin-top: -6px; }
+.mw .card .body { display: none; }
+.mw .card.exit { width: min(440px, 100%); }
+.mw .card.exit .body { display: flex; max-height: min(34vh, 240px); }
+.mw .hud > .navs { position: absolute; inset: 0; pointer-events: none; }
+.mw .navs button { pointer-events: auto; position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; font-size: 30px; line-height: 1; background: var(--panel); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.mw .navs .prev { left: 0; }
+.mw .navs .next { right: 0; }
+.mw .rtitle { position: absolute; z-index: 3; left: 0; right: 0; bottom: 100px; margin: 0; text-align: center; font: 500 clamp(22px, 5vw, 30px)/1.1 var(--display); color: var(--ink); text-shadow: 0 2px 14px var(--bg), 0 0 4px var(--bg); opacity: 0; transition: opacity .5s; pointer-events: none; padding-inline: 64px; text-wrap: balance; }
+.mw .rtitle.show { opacity: 1; }
+.mw .notice { position: absolute; z-index: 6; top: 64px; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 32px)); margin: 0; background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; text-align: center; }
+.mw .gate { z-index: 7; }
+.mw .gate h2 { margin: 0; font: 500 clamp(24px, 5vw, 32px)/1.1 var(--display); text-wrap: balance; }
+.mw .gate p { margin: 0; }
+.mw .gate form { display: flex; flex-wrap: wrap; gap: 8px; }
+.mw .gate input { flex: 1 1 200px; min-width: 0; font: 400 16px var(--body); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 10px 14px; }
+.mw .gate .gmsg { min-height: 1.4em; color: var(--muted); }
+.mw .gate a { color: var(--gold); text-decoration: underline; }
 @media (max-width: 520px) {
 .mw { font-size: 15px; }
 .mw .card { padding: 8px 12px 10px; }
@@ -100,6 +125,9 @@ const CSS = `
 /** The "Inside my mind" first-person 3D walk. Client-only; all words and colours come from `content`. */
 export default function MindWalk({ content }: { content: MindContent }) {
   const ref = useRef<HTMLDivElement>(null);
+  const send = useServerFn(submitWebsiteForm);
+  const sendRef = useRef(send);
+  sendRef.current = send;
 
   useEffect(() => {
     if (!document.querySelector(`link[href="${FONTS}"]`)) {
@@ -113,7 +141,15 @@ export default function MindWalk({ content }: { content: MindContent }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return runMindWalk(el, content);
+    return runMindWalk(el, content, {
+      isSubscriber: () => { try { return window.localStorage.getItem(SUB_KEY) === "1"; } catch { return false; } },
+      subscribe: async (email: string) => {
+        const input = submissionSchema.parse({ type: "subscription", email });
+        await sendRef.current({ data: input });
+        try { window.localStorage.setItem(SUB_KEY, "1"); } catch { /* storage unavailable */ }
+        window.dispatchEvent(new Event("mk-subscribed"));
+      },
+    });
   }, [content]);
 
   return (
@@ -146,11 +182,30 @@ export default function MindWalk({ content }: { content: MindContent }) {
             <p className="text" id="text" />
             <p className="meaning" id="meaning" />
             <div className="contact" id="contact" hidden />
-            <div className="actions">
-              <button id="prev" type="button" />
-              <button className="primary" id="next" type="button" />
-            </div>
           </div>
+        </div>
+
+        <div className="navs" id="navs" hidden>
+          <button className="prev" id="prev" type="button" />
+          <button className="next" id="next" type="button" />
+        </div>
+      </div>
+
+      <p className="rtitle" id="rtitle" aria-live="polite" />
+      <p className="notice" id="notice" role="status" hidden />
+
+      <div className="gate" id="gate" hidden role="dialog" aria-label="Subscribe to continue">
+        <p className="eyebrow" id="gateEyebrow" />
+        <h2 id="gateTitle" />
+        <p id="gateText" />
+        <form id="gateForm">
+          <input id="gateEmail" type="email" placeholder="you@example.com" autoComplete="email" aria-label="Your email" />
+          <button className="primary" id="gateGo" type="submit" />
+        </form>
+        <p className="gmsg" id="gateMsg" aria-live="polite" />
+        <div className="actions">
+          <button id="gateLater" type="button">Not now</button>
+          <a id="gateClassic" href="/about" hidden>Read the classic About instead</a>
         </div>
       </div>
 
