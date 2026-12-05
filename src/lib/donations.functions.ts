@@ -20,13 +20,9 @@ function serverClient() {
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
     VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
   });
-  // The donations table only accepts inserts from the service role, so use it when the host provides one for this project.
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const useService = !!serviceKey && (!process.env.SUPABASE_URL || process.env.SUPABASE_URL === url);
-  const useKey = useService ? (serviceKey as string) : key;
-  return createClient<Database>(url, useKey, {
+  return createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
-    global: { fetch: makeFetch(useKey) },
+    global: { fetch: makeFetch(key) },
   });
 }
 

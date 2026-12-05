@@ -20,14 +20,15 @@ function serverClient() {
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
     VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
   });
-  // Purchases can only be written by the service role, so use it when the host provides one for this project.
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const useService = !!serviceKey && (!process.env.SUPABASE_URL || process.env.SUPABASE_URL === url);
-  const useKey = useService ? (serviceKey as string) : key;
-  return createClient<Database>(url, useKey, {
+  return createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
-    global: { fetch: makeFetch(useKey) },
+    global: { fetch: makeFetch(key) },
   });
+}
+
+// The generated database types do not know the newer functions yet, so call them through a loose signature.
+function callRpc(client: unknown, fn: string, args: Record<string, unknown>) {
+  return (client as { rpc: (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }> }).rpc(fn, args);
 }
 
 function normEmail(e: string) {
@@ -152,29 +153,10 @@ export const listUnlocks = createServerFn({ method: "POST" })
     const email = normEmail(data.email);
     if (!email.includes("@")) return { itemIds: [] as string[], bundleExpiresAt: null as string | null };
     const supabase = serverClient();
-    const { getAdminDb } = await import("@/lib/admin-db.server");
-    const supabaseAdmin = await getAdminDb();
-    const { data: rows, error: unlockErr } = await supabaseAdmin
-      .from("unlocks")
-      .select("item_id, expires_at")
-      .eq("email", email);
-    if (unlockErr) throw new Error(`Could not check your access (${unlockErr.message}).`);
-    const now = Date.now();
-    const itemIds = (rows ?? [])
-      .filter((r) => !r.expires_at || new Date(r.expires_at).getTime() > now)
-      .map((r) => r.item_id);
-
-    const { data: bundle } = await supabaseAdmin
-      .from("purchases")
-      .select("bundle_expires_at")
-      .eq("email", email)
-      .eq("status", "paid")
-      .order("bundle_expires_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const be = bundle?.bundle_expires_at;
-    const bundleActive = be && new Date(be).getTime() > now ? be : null;
-    return { itemIds, bundleExpiresAt: bundleActive };
+    const { data: res, error } = await callRpc(supabase, "get_unlocks_for_email", { _email: email });
+    if (error) throw new Error(`Could not check your access (${error.message}).`);
+    const r = (res ?? {}) as { item_ids?: string[]; bundle_expires_at?: string | null };
+    return { itemIds: r.item_ids ?? [], bundleExpiresAt: r.bundle_expires_at ?? null };
   });
 
 /** Public: within a bundle window, claim one extra free unlock. */
@@ -197,31 +179,8 @@ export const claimBundlePick = createServerFn({ method: "POST" })
     const pay = (settings?.value ?? {}) as { bundle_free_picks?: number };
     const freePicks = Math.max(0, Number(pay.bundle_free_picks ?? 1));
 
-    const { getAdminDb } = await import("@/lib/admin-db.server");
-    const supabaseAdmin = await getAdminDb();
-    // Caller must prove ownership of the paid bundle purchase via its order reference.
-    const { data: bundle } = await supabaseAdmin
-      .from("purchases")
-      .select("id, bundle_expires_at")
-      .eq("email", email)
-      .eq("order_ref", paymentReference)
-      .eq("status", "paid")
-      .maybeSingle();
-    if (!bundle?.bundle_expires_at || new Date(bundle.bundle_expires_at).getTime() < Date.now()) {
-      throw new Error("Your bundle window has ended");
-    }
-
-    const { count } = await supabaseAdmin
-      .from("unlocks")
-      .select("id", { count: "exact", head: true })
-      .eq("email", email)
-      .eq("source", "bundle");
-    if ((count ?? 0) >= freePicks) throw new Error(`You've already claimed your ${freePicks} free pick(s)`);
-
-    const { error } = await supabaseAdmin
-      .from("unlocks")
-      .insert({ email, item_id: data.itemId, source: "bundle" });
-    if (error && !/duplicate key/i.test(error.message)) throw new Error(error.message);
+    const { error } = await callRpc(supabase, "claim_bundle_pick", { _email: email, _item_id: data.itemId, _order_ref: paymentReference, _free_picks: freePicks });
+    if (error) throw new Error(error.message);
 
     return { ok: true };
   });
