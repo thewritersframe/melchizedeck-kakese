@@ -605,7 +605,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
   });
 
   /* ---------- Cartoon selves: the habits arrested at each dustbin, and the new self standing on the old one at the end ---------- */
-  var makeOfficer = null;
+  var makeOfficer = null, makeHostess = null;
   (function cartoonSelves() {
     function hexNum(s, d) { var n = parseInt(String(s || "").replace("#", ""), 16); return isNaN(n) ? d : n; }
     function hexCss(n) { return "#" + n.toString(16).padStart(6, "0"); }
@@ -704,6 +704,21 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
 
     /* One arrested habit at each dustbin: the figure kneels with hands up, an officer aims at him. The label is on his shirt. */
     
+    function hostess() {
+      var g = new THREE.Group(), mSkirt = lam(0x7a1f2b, 0x2a0a10, 0.3), mBlouse = lam(0xf4ead6, 0x6a604e, 0.3);
+      [-1, 1].forEach(function (s) { g.add(limb(new V(s * 0.08, 0.62, 0), new V(s * 0.08, 0.06, 0), 0.11, mSkin)); shoe(g, s * 0.08, 0.04, 0.04); });
+      var skirt = mk(new THREE.CylinderGeometry(0.2, 0.3, 0.5, 14), mSkirt); skirt.position.set(0, 0.8, 0); g.add(skirt);
+      var torso = mk(new THREE.BoxGeometry(0.4, 0.5, 0.22), mBlouse); torso.position.set(0, 1.3, 0); g.add(torso);
+      var sash = mk(new THREE.BoxGeometry(0.42, 0.07, 0.24), mSkirt); sash.position.set(0, 1.08, 0); g.add(sash);
+      head(g, 0, 1.75, 0.0, "happy");
+      var bun = mk(new THREE.SphereGeometry(0.1, 10, 8), mHair); bun.position.set(0, 1.98, -0.1); g.add(bun);
+      var s1 = new V(0.22, 1.5, 0), e1 = new V(0.42, 1.66, 0.05), h1 = new V(0.5, 1.92, 0.05);
+      g.add(limb(s1, e1, 0.09, mSkin)); g.add(limb(e1, h1, 0.08, mSkin)); hand(g, h1);
+      var s2 = new V(-0.22, 1.5, 0), h2 = new V(-0.3, 1.05, 0.06);
+      g.add(limb(s2, h2, 0.09, mSkin)); hand(g, h2);
+      return g;
+    }
+    makeHostess = hostess;
     makeOfficer = officer;
     BINS.forEach(function (b, i) {
       var x = b.side * 1.45, zo = b.z - 0.6, zk = b.z - 1.8;
@@ -1014,16 +1029,17 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
   $("binClose").addEventListener("click", closeBin);
 
   /* ---------- Subscribers-only door, time check and officers ---------- */
-  var WARN_AT = 300, END_AT = 600; /* seconds of active walking before the officers warn, then close the walk */
+  var WARN_AT = 30, END_AT = 60; /* seconds inside the walk before the officers warn, then close it (subscribers have no limit) */
   var gateEl = $("gate"), gateMode = "", frozen = false, active = 0, lastInput = performance.now(), warned = false, noticeTimer = 0, helpers = [], lastPrompt = 0;
   function notice(txt, ms) { var n = $("notice"); if (!n) return; n.textContent = txt; n.hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(function () { n.hidden = true; }, ms || 7000); }
-  function spawnOfficers(n) {
-    if (!makeOfficer) return;
+  function spawnOfficers(n, maker) {
+    maker = maker || makeOfficer;
+    if (!maker) return;
     var fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw), rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
     for (var i = 0; i < n; i++) {
       var side = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
       var ox = state.x + fx * 2.6 + rx * side * 1.0, oz = state.z + fz * 2.6 + rz * side * 1.0;
-      var o = makeOfficer(); o.position.set(ox, 0, oz); o.rotation.y = Math.atan2(state.x - ox, state.z - oz);
+      var o = maker(); o.position.set(ox, 0, oz); o.rotation.y = Math.atan2(state.x - ox, state.z - oz);
       scene.add(o); helpers.push(o);
     }
   }
@@ -1036,19 +1052,34 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     $("gateTitle").textContent = room ? "This room opens for subscribers" : "Please subscribe first, then come back";
     $("gateText").textContent = room
       ? "Ideas still forming are kept for the people who follow along. Subscribe with your email and the door opens."
-      : "You have been inside my mind for ten minutes, so the officers are closing the walk. Subscribe with your email, and you can come back and stay as long as you like.";
+      : "Your free time inside my mind is up, so the officers are closing the walk. Subscribe with your email, and you can come back and stay as long as you like.";
     $("gateGo").textContent = room ? "Subscribe and open the door" : "Subscribe and come back";
     $("gateLater").hidden = !room; $("gateClassic").hidden = room;
     $("gateMsg").textContent = "";
     gateEl.hidden = false; velF = 0; velY = 0;
   }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function celebrate(idx) {
+    var cur = $("curtain"); if (!cur) return;
+    $("curtainTitle").textContent = "Congratulations!";
+    $("curtainText").textContent = "You are a subscriber now. Welcome to " + ROOMS[idx].name + ".";
+    cur.classList.add("down");
+    await sleep(1300);
+    await Promise.all([go(idx), sleep(2600)]);
+    spawnOfficers(2, makeHostess);
+    cur.classList.remove("down");
+    await sleep(14000);
+    clearOfficers();
+  }
   function onSubscribed() {
     if (subscribed) return;
     subscribed = true;
+    var celebrateIdx = (lockGate && gateMode === "room") ? ROOMS.indexOf(lockGate.room) : -1;
     if (lockGate) { scene.remove(lockGate.group); var k = binHits.indexOf(lockGate.hit); if (k >= 0) binHits.splice(k, 1); lockGate = null; }
     var was = gateMode; gateEl.hidden = true; gateMode = "";
     clearOfficers(); frozen = false; active = 0; warned = false;
-    notice(was === "timeup" ? "Welcome back. Walk as long as you like." : "The door is open. Welcome in.", 6000);
+    if (celebrateIdx >= 0) celebrate(celebrateIdx);
+    else notice(was === "timeup" ? "Welcome back. Walk as long as you like." : "The door is open. Welcome in.", 6000);
   }
   listen(window, "mk-subscribed", onSubscribed);
   $("gateForm").addEventListener("submit", function (e) {
@@ -1071,8 +1102,8 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     var t = now / 1000;
 
     if (started && !subscribed && !frozen && !document.hidden) {
-      if (moving || now - lastInput < 20000) active += dt;
-      if (!warned && active >= WARN_AT) { warned = true; spawnOfficers(2); notice("Officer: time check. You have been wandering for five minutes. The walk closes at ten, unless you subscribe.", 9000); setTimeout(clearOfficers, 9000); }
+      active += dt;
+      if (!warned && active >= WARN_AT) { warned = true; spawnOfficers(2); notice("Officer: time check. You have been wandering a while. The walk closes in " + (END_AT - WARN_AT) + " seconds unless you subscribe.", 9000); setTimeout(clearOfficers, 9000); }
       if (active >= END_AT) { frozen = true; cancelAuto(); velF = 0; velY = 0; clearOfficers(); spawnOfficers(3); openGate("timeup"); }
     }
     if (lockGate && !frozen && gateEl.hidden && now - lastPrompt > 15000 && Math.abs(state.z - lockGate.room.z) < 1.0 && Math.abs(state.x) > 1.0 && (state.x < 0 ? -1 : 1) === lockGate.room.side) openGate("room");

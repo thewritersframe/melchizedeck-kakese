@@ -23,7 +23,7 @@ const CSS = `
 .mw .textview a { color: var(--gold); text-decoration: underline; }
 
 .mw *, .mw *::before, .mw *::after { box-sizing: border-box; }
-.mw #stage { position: absolute; inset: 0; background: var(--bg); }
+.mw #stage { position: absolute; inset: 0 0 92px 0; background: var(--bg); }
 .mw #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .mw #stage canvas:active { cursor: grabbing; }
 .mw .hud {
@@ -98,13 +98,18 @@ const CSS = `
 .mw .card.exit { width: min(440px, 100%); }
 .mw .card.exit .body { display: flex; max-height: min(34vh, 240px); }
 .mw .hud > .navs { position: absolute; inset: 0; pointer-events: none; }
-.mw .navs button { pointer-events: auto; position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; font-size: 30px; line-height: 1; background: var(--panel); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.mw .navs button { pointer-events: auto; position: absolute; top: calc(50% - 46px); transform: translateY(-50%); width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; font-size: 30px; line-height: 1; background: var(--panel); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .mw .navs .prev { left: 0; }
 .mw .navs .next { right: 0; }
-.mw .rtitle { position: absolute; z-index: 3; left: 0; right: 0; bottom: 100px; margin: 0; text-align: center; font: 500 clamp(22px, 5vw, 30px)/1.1 var(--display); color: var(--ink); text-shadow: 0 2px 14px var(--bg), 0 0 4px var(--bg); opacity: 0; transition: opacity .5s; pointer-events: none; padding-inline: 64px; text-wrap: balance; }
+.mw .rtitle { position: absolute; z-index: 3; left: 0; right: 0; bottom: 108px; margin: 0; text-align: center; font: 500 clamp(22px, 5vw, 30px)/1.1 var(--display); color: var(--ink); text-shadow: 0 2px 14px var(--bg), 0 0 4px var(--bg); opacity: 0; transition: opacity .5s; pointer-events: none; padding-inline: 64px; text-wrap: balance; }
 .mw .rtitle.show { opacity: 1; }
 .mw .notice { position: absolute; z-index: 6; top: 64px; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 32px)); margin: 0; background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; text-align: center; }
 .mw .gate { z-index: 7; }
+.mw .curtain { position: absolute; inset: 0; z-index: 9; transform: translateY(-102%); transition: transform 1.1s cubic-bezier(.65, 0, .35, 1); background: repeating-linear-gradient(90deg, #6e1424 0 34px, #85192d 34px 68px); border-bottom: 10px solid #e0a02a; box-shadow: 0 24px 48px rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; pointer-events: none; color: #ffe9bd; }
+.mw .curtain.down { transform: none; pointer-events: auto; }
+.mw .curtain h2 { margin: 0 0 8px; font: 500 clamp(30px, 8vw, 52px)/1.05 var(--display); }
+.mw .curtain p { margin: 0; font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .mw .curtain { transition-duration: .01s; } }
 .mw .gate h2 { margin: 0; font: 500 clamp(24px, 5vw, 32px)/1.1 var(--display); text-wrap: balance; }
 .mw .gate p { margin: 0; }
 .mw .gate form { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -188,6 +193,13 @@ export default function MindWalk({ content }: { content: MindContent }) {
         <div className="navs" id="navs" hidden>
           <button className="prev" id="prev" type="button" />
           <button className="next" id="next" type="button" />
+        </div>
+      </div>
+
+      <div className="curtain" id="curtain" aria-live="polite">
+        <div>
+          <h2 id="curtainTitle" />
+          <p id="curtainText" />
         </div>
       </div>
 
