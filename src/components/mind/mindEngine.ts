@@ -307,7 +307,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
         lines = wrap(qs); while (lines.length * qs * 1.15 > H - 150 && qs > 22) { qs -= 3; lines = wrap(qs); }
         var y0 = H * 0.44 - (lines.length - 1) * qs * 0.575;
         lines.forEach(function (ln, li) { var yy = y0 + li * qs * 1.15; x.strokeStyle = "#111"; x.lineWidth = qs * 0.2; x.strokeText(ln, W / 2, yy); x.fillStyle = "#fff8e0"; x.fillText(ln, W / 2, yy); });
-        x.font = "900 40px Impact, 'Arial Black', sans-serif"; x.strokeStyle = "#111"; x.lineWidth = 8; x.strokeText("MKAKESE", W - 150, H - 46); x.fillStyle = "#ffdf00"; x.fillText("MKAKESE", W - 150, H - 46);
+        x.font = "900 30px Impact, 'Arial Black', sans-serif"; x.strokeStyle = "#111"; x.lineWidth = 7; x.strokeText("MELCHIZEDECK KAKESE", W - 200, H - 44); x.fillStyle = "#ffdf00"; x.fillText("MELCHIZEDECK KAKESE", W - 200, H - 44);
       }
       x.strokeStyle = "rgba(255,248,224,0.85)"; x.lineWidth = 12; x.strokeRect(6, 6, W - 12, H - 12);
       tex.needsUpdate = true;
