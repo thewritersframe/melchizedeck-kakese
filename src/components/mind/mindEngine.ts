@@ -267,7 +267,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
 
   /* ---------- Street murals: Brazilian-style wall paintings about me (names and quotes). Edit MURAL_TEXT to change the words. ---------- */
   var MURAL_TEXT = [
-    { tag: "MKAKESE", sub: "WRITER · YOUTH ADVOCATE" },
+    { tag: "MELCHIZEDECK KAKESE", sub: "WRITER · YOUTH ADVOCATE" },
     { quote: "Our abilities can carry us to the stars, but it is the anchor of our character that keeps us in the sky." },
     { tag: "THE WRITER'S FRAME", sub: "STORIES · YOUTH · VOICE" }
   ];
