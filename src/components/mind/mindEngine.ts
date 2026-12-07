@@ -28,6 +28,8 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
   });
   var ALL = ROOMS.concat([EXIT]);
   var NR = ROOMS.length;
+  /* Every room after the first asks for a subscription. The exit room and the corridor stay open. */
+  function isLocked(r) { return !subscribed && ROOMS.indexOf(r) > 0; }
 
   // reset anything a previous run left in the page (React strict mode runs effects twice in dev)
   ["intro"].forEach(function (id) { var e = root.querySelector("#" + id); if (e) e.hidden = false; });
@@ -73,7 +75,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
       var a = document.createElement("article"); a.style.setProperty("--c", css(r.color));
       var e = document.createElement("p"); e.className = "eyebrow"; e.textContent = r.code + " · " + r.place;
       var h = document.createElement("h2"); h.textContent = r.name;
-      var lockedTv = r.kind === "drafts" && !subscribed;
+      var lockedTv = isLocked(r);
       var t = document.createElement("p"); t.textContent = lockedTv ? "This room is for subscribers. Subscribe in the footer, then come back to read it." : r.text;
       var m = document.createElement("p"); m.className = "meaning"; m.textContent = lockedTv ? "" : r.meaning;
       a.appendChild(e); a.appendChild(h); a.appendChild(t); a.appendChild(m);
@@ -175,7 +177,8 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     return new THREE.MeshLambertMaterial({ map: t, color: tint, emissive: tint, emissiveMap: t, emissiveIntensity: glow === undefined ? 0.34 : glow, side: THREE.DoubleSide });
   }
   /* Plain painted surface (no folds or nerves) for walls and ceilings. */
-  function flatPaint(tint, glow) { return new THREE.MeshLambertMaterial({ color: tint, emissive: tint, emissiveIntensity: glow, side: THREE.DoubleSide }); }
+  var paintReg = [];
+  function flatPaint(tint, glow, soft) { var m = new THREE.MeshLambertMaterial({ color: tint, emissive: tint, emissiveIntensity: glow, side: THREE.DoubleSide }); if (soft) paintReg.push({ m: m, tint: tint, glow: glow }); return m; }
   function glowSprite() {
     var c = document.createElement("canvas"); c.width = c.height = 64;
     var x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -189,8 +192,8 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
 
   // floor, ceiling, end wall
   var floor = mk(new THREE.PlaneGeometry(3.8, 76), flatPaint(0xb09a7a, 0.22)); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -36); scene.add(floor);
-  var ceil = mk(new THREE.PlaneGeometry(3.8, 76), flatPaint(NEUT, 0.25)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 3.6, -36); scene.add(ceil);
-  var endWall = mk(new THREE.PlaneGeometry(3.8, 3.6), flatPaint(0xe8d6c0, 0.3)); endWall.position.set(0, 1.8, L); scene.add(endWall);
+  var ceil = mk(new THREE.PlaneGeometry(3.8, 76), flatPaint(NEUT, 0.25, true)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 3.6, -36); scene.add(ceil);
+  var endWall = mk(new THREE.PlaneGeometry(3.8, 3.6), flatPaint(0xe8d6c0, 0.3, true)); endWall.position.set(0, 1.8, L); scene.add(endWall);
 
   // ceiling folds
   for (var i = 0; i < 22; i++) {
@@ -261,18 +264,82 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     return m;
   }
 
+
+  /* ---------- Street murals: Brazilian-style wall paintings about me (names and quotes). Edit MURAL_TEXT to change the words. ---------- */
+  var MURAL_TEXT = [
+    { tag: "MKAKESE", sub: "WRITER · YOUTH ADVOCATE" },
+    { quote: "Our abilities can carry us to the stars, but it is the anchor of our character that keeps us in the sky." },
+    { tag: "THE WRITER'S FRAME", sub: "STORIES · YOUTH · VOICE" }
+  ];
+  ROOMS.forEach(function (r) { var q = (String(r.meaning || "").match(/^.*?[.!?](?=\s|$)/) || [""])[0]; if (q && q.length > 24 && q.length < 120) MURAL_TEXT.push({ quote: q }); });
+  var STREET = ["#009c3b", "#ffdf00", "#2b4fd8", "#ff3d7f", "#ff7a00", "#7b2cbf", "#00b7c2"];
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function muralTexture(spec, seed) {
+    var W = 768, H = 486, c = document.createElement("canvas"); c.width = W; c.height = H;
+    var x = c.getContext("2d"), tex = new THREE.CanvasTexture(c); tex.anisotropy = Math.min(4, maxAniso);
+    function draw() {
+      var R = rng(seed * 977 + 13), base = STREET[seed % STREET.length];
+      x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.fillStyle = base; x.fillRect(0, 0, W, H);
+      for (var i = 0; i < 7; i++) {
+        x.globalAlpha = 0.55; x.fillStyle = STREET[(seed + 1 + i) % STREET.length]; x.beginPath();
+        var cx = R() * W, cy = R() * H, rr = 50 + R() * 110, kind = i % 3;
+        if (kind === 0) x.arc(cx, cy, rr, 0, 6.283); else if (kind === 1) { x.moveTo(cx, cy - rr); x.lineTo(cx + rr, cy + rr); x.lineTo(cx - rr, cy + rr); x.closePath(); } else x.rect(cx - rr, cy - rr / 2, rr * 2, rr);
+        x.fill();
+      }
+      x.globalAlpha = 0.22; x.fillStyle = "#111";
+      for (var d = 0; d < 160; d++) { x.beginPath(); x.arc(R() * W, R() * H, 1.6 + R() * 2, 0, 6.283); x.fill(); }
+      x.globalAlpha = 1; x.textAlign = "center"; x.textBaseline = "middle"; x.lineJoin = "round";
+      if (spec.tag) {
+        var size = 150, font = function (sz) { return "900 " + sz + "px Impact, 'Arial Black', sans-serif"; };
+        x.font = font(size); while (x.measureText(spec.tag).width > W - 110 && size > 36) { size -= 4; x.font = font(size); }
+        var cy2 = H * 0.46;
+        x.fillStyle = "rgba(0,0,0,0.45)"; x.fillText(spec.tag, W / 2 + 9, cy2 + 9);
+        x.strokeStyle = "#111"; x.lineWidth = size * 0.2; x.strokeText(spec.tag, W / 2, cy2);
+        x.strokeStyle = "#fff"; x.lineWidth = size * 0.08; x.strokeText(spec.tag, W / 2, cy2);
+        var gr = x.createLinearGradient(0, cy2 - size / 2, 0, cy2 + size / 2); gr.addColorStop(0, "#fff27a"); gr.addColorStop(1, "#ff8a1f");
+        x.fillStyle = gr; x.fillText(spec.tag, W / 2, cy2);
+        x.fillStyle = "#fff"; x.font = "700 34px system-ui, sans-serif"; x.strokeStyle = "#111"; x.lineWidth = 7;
+        x.strokeText(spec.sub, W / 2, H * 0.78); x.fillText(spec.sub, W / 2, H * 0.78);
+        x.fillStyle = "#111"; for (var k = 0; k < 7; k++) { var dx = 90 + R() * (W - 180); x.fillRect(dx, cy2 + size * 0.38, 5, 14 + R() * 34); }
+      } else {
+        var qs = 54, lines, qfont = function (sz) { return "700 " + sz + "px 'Shadows Into Light', 'Comic Sans MS', cursive"; };
+        function wrap(sz) { x.font = qfont(sz); var words = spec.quote.split(" "), out = [], line = ""; words.forEach(function (w) { var t = line ? line + " " + w : w; if (x.measureText(t).width > W - 120 && line) { out.push(line); line = w; } else line = t; }); out.push(line); return out; }
+        lines = wrap(qs); while (lines.length * qs * 1.15 > H - 150 && qs > 22) { qs -= 3; lines = wrap(qs); }
+        var y0 = H * 0.44 - (lines.length - 1) * qs * 0.575;
+        lines.forEach(function (ln, li) { var yy = y0 + li * qs * 1.15; x.strokeStyle = "#111"; x.lineWidth = qs * 0.2; x.strokeText(ln, W / 2, yy); x.fillStyle = "#fff8e0"; x.fillText(ln, W / 2, yy); });
+        x.font = "900 40px Impact, 'Arial Black', sans-serif"; x.strokeStyle = "#111"; x.lineWidth = 8; x.strokeText("MKAKESE", W - 150, H - 46); x.fillStyle = "#ffdf00"; x.fillText("MKAKESE", W - 150, H - 46);
+      }
+      x.strokeStyle = "rgba(255,248,224,0.85)"; x.lineWidth = 12; x.strokeRect(6, 6, W - 12, H - 12);
+      tex.needsUpdate = true;
+    }
+    draw();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+    return tex;
+  }
+  var muralMats = MURAL_TEXT.slice(0, 10).map(function (sp, i) { var t = muralTexture(sp, i + 1); return new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.5 }); });
+  var muralN = 0;
+  function paintMurals(side, from, to) {
+    var len = from - to, n = Math.floor(len / 3.6); if (n < 1) return;
+    var step = len / n;
+    for (var i = 0; i < n; i++) {
+      var p = mk(new THREE.PlaneGeometry(3.0, 1.9), muralMats[muralN++ % muralMats.length]);
+      p.position.set(side * 1.885, 1.25, from - step * (i + 0.5)); p.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(p);
+    }
+  }
+
   [-1, 1].forEach(function (side) {
     var tint = side < 0 ? WARMT : COOLT;
     var gaps = ROOMS.filter(function (r) { return r.side === side; }).sort(function (a, b) { return b.z - a.z; });
     var cursor = 2;
     function seg(from, to) {
       var len = from - to; if (len < 0.01) return;
-      var m = mk(new THREE.BoxGeometry(0.2, 3.6, len), flatPaint(tint, 0.22));
+      var m = mk(new THREE.BoxGeometry(0.2, 3.6, len), flatPaint(tint, 0.22, true));
       m.position.set(side * 2, 1.8, (from + to) / 2); scene.add(m);
+      paintMurals(side, from, to);
     }
     gaps.forEach(function (r) {
       seg(cursor, r.z + 1.2); cursor = r.z - 1.2;
-      var lint = mk(new THREE.BoxGeometry(0.2, 1.0, 2.4), flatPaint(tint, 0.22)); lint.position.set(side * 2, 3.1, r.z); scene.add(lint);
+      var lint = mk(new THREE.BoxGeometry(0.2, 1.0, 2.4), flatPaint(tint, 0.22, true)); lint.position.set(side * 2, 3.1, r.z); scene.add(lint);
       var fm = basic(r.color);
       [-1.2, 1.2].forEach(function (dz) {
         var p = mk(new THREE.BoxGeometry(0.08, 2.6, 0.08), fm); p.position.set(side * 1.9, 1.3, r.z + dz); scene.add(p);
@@ -302,20 +369,38 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
   var texList = [];
   var AMBSTEPS = (content.rooms.filter(function (r) { return r.kind === "ambition"; })[0] || { steps: [] }).steps || [];
   var AMB = null, AMBS = 1;
-  function photoTex(url, i) {
+  /* Photos load nearest-room first, three at a time, and show a quiet "Loading" frame until the real picture arrives. */
+  var photoCache = {}, imgQueue = [], imgActive = 0;
+  function pumpImages() {
+    while (imgActive < 3 && imgQueue.length) {
+      imgQueue.sort(function (a, b) { return a.pri - b.pri; });
+      var job = imgQueue.shift(); imgActive++;
+      job.run(function () { imgActive--; pumpImages(); });
+    }
+  }
+  function photoTex(url, i, pri) {
+    if (url && photoCache[url]) return photoCache[url];
     var c = document.createElement("canvas"); c.width = 640; c.height = 480;
-    var x = c.getContext("2d"), ph = placeholderPhoto(i);
-    x.drawImage(ph.image, 0, 0, 640, 480); ph.dispose();
+    var x = c.getContext("2d");
+    if (url) {
+      var lg = x.createLinearGradient(0, 0, 640, 480); lg.addColorStop(0, "#2a1f15"); lg.addColorStop(1, "#3d2d1d");
+      x.fillStyle = lg; x.fillRect(0, 0, 640, 480);
+      x.fillStyle = "rgba(255,226,176,0.55)"; x.font = "500 34px Georgia, serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("Loading…", 320, 240);
+    } else { var ph = placeholderPhoto(i); x.drawImage(ph.image, 0, 0, 640, 480); ph.dispose(); }
     var tex = new THREE.CanvasTexture(c); texList.push(tex);
     if (url) {
-      var img = new Image(); img.crossOrigin = "anonymous";
-      img.onload = function () {
-        var iw = img.naturalWidth, ih = img.naturalHeight; if (!iw || !ih) return;
-        var s = Math.max(640 / iw, 480 / ih), dw = iw * s, dh = ih * s;
-        x.drawImage(img, (640 - dw) / 2, (480 - dh) / 2, dw, dh); tex.needsUpdate = true;
-      };
-      img.onerror = function () {};
-      img.src = url;
+      photoCache[url] = tex;
+      imgQueue.push({ pri: pri === undefined ? 9 : pri, run: function (done) {
+        var img = new Image(); img.crossOrigin = "anonymous"; img.decoding = "async";
+        img.onload = function () {
+          var iw = img.naturalWidth, ih = img.naturalHeight;
+          if (iw && ih) { var s2 = Math.max(640 / iw, 480 / ih), dw = iw * s2, dh = ih * s2; x.drawImage(img, (640 - dw) / 2, (480 - dh) / 2, dw, dh); tex.needsUpdate = true; }
+          done();
+        };
+        img.onerror = function () { done(); };
+        img.src = url;
+      } });
+      pumpImages();
     }
     return tex;
   }
@@ -514,7 +599,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     var g = new THREE.Group(); g.position.set(px, py, pz); g.rotation.y = rotY;
     g.add(mk(new THREE.BoxGeometry(w + 0.2, h + 0.2, 0.06), frameMat));
     var gl = mk(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.07), goldMat); gl.position.z = -0.002; g.add(gl);
-    var pic = mk(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: photoTex(photo.url, idx) })); pic.position.z = 0.04; g.add(pic);
+    var pic = mk(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: photoTex(photo.url, idx, Math.abs(pz)) })); pic.position.z = 0.04; g.add(pic);
     var lamp = mk(new THREE.BoxGeometry(Math.min(0.7, w * 0.5), 0.03, 0.08), lampMat); lamp.position.set(0, h / 2 + 0.2, 0.06); g.add(lamp);
     if (photo.caption) {
       var pl = mk(new THREE.PlaneGeometry(0.9, 0.9 * 72 / 384), new THREE.MeshBasicMaterial({ map: plaque(photo.caption) }));
@@ -542,7 +627,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
   ROOMS.forEach(function (r) {
     var s = r.side, col = new THREE.Color(r.color);
     var tint = col.clone().lerp(new THREE.Color(0xffffff), 0.25).getHex();
-    var wm = flatPaint(tint, 0.22);
+    var wm = flatPaint(tint, 0.22, true);
     var w = 8, d = 6.4, h = 3.8, cx = s * 6;
     var fl = mk(new THREE.PlaneGeometry(w, d), flatPaint(col.clone().multiplyScalar(0.7).getHex(), 0.22)); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0, r.z); scene.add(fl);
     var ce = mk(new THREE.PlaneGeometry(w, d), wm); ce.rotation.x = Math.PI / 2; ce.position.set(cx, h, r.z); scene.add(ce);
@@ -579,7 +664,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
       pp.userData.y = pp.position.y; papers.push(pp); g.add(pp);
     }
     var ring = floorRing(0xffe2b0, 0.55); g.add(ring);
-    var lab = binLabel(b.title, b.z); lab.position.set(0, 1.3, 0); lab.rotation.y = b.side < 0 ? Math.PI / 2 : -Math.PI / 2; g.add(lab);
+    var lab = binLabel(b.title, b.z); lab.position.set(b.side * 0.48, 2.6, 0); lab.rotation.y = b.side < 0 ? Math.PI / 2 : -Math.PI / 2; g.add(lab);
     var hit = mk(new THREE.CylinderGeometry(0.55, 0.55, 1.6, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
     hit.position.y = 0.8; hit.userData.bin = i; g.add(hit); binHits.push(hit);
     g.tick = function (t) {
@@ -590,9 +675,9 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
   });
 
   /* ---------- The subscribers-only door ---------- */
-  var lockGate = null;
+  var lockGates = [];
   ROOMS.forEach(function (r) {
-    if (r.kind !== "drafts" || subscribed) return;
+    if (!isLocked(r)) return;
     var g = new THREE.Group(), face = r.side < 0 ? Math.PI / 2 : -Math.PI / 2;
     var panel = mk(new THREE.PlaneGeometry(2.3, 2.5), new THREE.MeshBasicMaterial({ color: 0x14100c, transparent: true, opacity: 0.86, side: THREE.DoubleSide }));
     panel.position.set(r.side * 1.93, 1.3, r.z); panel.rotation.y = face; g.add(panel);
@@ -600,8 +685,8 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
       x0: 128, font: "600 30px system-ui, sans-serif", color: "#fff1d6", text: "SUBSCRIBERS ONLY" });
     sg.position.set(r.side * 1.86, 1.3, r.z); sg.rotation.y = face; g.add(sg);
     var hit = mk(new THREE.PlaneGeometry(2.4, 2.6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-    hit.position.set(r.side * 1.84, 1.3, r.z); hit.rotation.y = face; hit.userData.gate = true; g.add(hit); binHits.push(hit);
-    scene.add(g); lockGate = { group: g, hit: hit, room: r };
+    hit.position.set(r.side * 1.84, 1.3, r.z); hit.rotation.y = face; hit.userData.gate = true; hit.userData.room = r; g.add(hit); binHits.push(hit);
+    scene.add(g); lockGates.push({ group: g, hit: hit, room: r });
   });
 
   /* ---------- Cartoon selves: the habits arrested at each dustbin, and the new self standing on the old one at the end ---------- */
@@ -795,6 +880,9 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     sporeMat.blending = blend; sporeMat.color.setHex(light ? 0x9f6200 : 0xf3e6c8); sporeMat.needsUpdate = true;
     sigMat.blending = blend; sigMat.needsUpdate = true;
     ambient.intensity = light ? 1.0 : 0.75; hemi.intensity = light ? 0.7 : 0.45;
+    /* Walls: deep and warm at night, a softened cream by day, never glaring white. */
+    var k = light ? 0.8 : 0.5;
+    paintReg.forEach(function (p) { var c = new THREE.Color(p.tint).multiplyScalar(k); p.m.color.copy(c); p.m.emissive.copy(c); p.m.emissiveIntensity = p.glow * (light ? 0.6 : 0.8); });
   }
   stageTheme();
   var themeObs = new MutationObserver(stageTheme); themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] }); cleanups.push(function () { themeObs.disconnect(); });
@@ -809,7 +897,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     for (var i = 0; i < NR; i++) {
       var r = ROOMS[i];
       if ((x < 0 ? -1 : 1) !== r.side) continue;
-      if (r.kind === "drafts" && !subscribed) continue;
+      if (isLocked(r)) continue;
       var dz = Math.abs(z - r.z);
       if (ax <= 2.5 && dz <= 0.95) return true;
       if (ax >= 2.3 && ax <= 9.5 && dz <= 2.8) return true;
@@ -846,7 +934,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     binNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     binRay.setFromCamera(binNdc, camera);
     var hits = binRay.intersectObjects(binHits, false);
-    if (hits.length && hits[0].distance < 9) { var ho = hits[0].object; if (ho.userData.gate) openGate("room"); else openBin(ho.userData.bin); }
+    if (hits.length && hits[0].distance < 9) { var ho = hits[0].object; if (ho.userData.gate) openGate("room", ho.userData.room); else openBin(ho.userData.bin); }
   }
   var cv = renderer.domElement, ptrs = new Map(), pinch0 = 0, zoom0 = 1, dragging = false, lastT = 0;
   function setZoom(z) { zoom = clamp(z, 0.75, 2.4); camera.fov = baseFov / zoom; camera.updateProjectionMatrix(); }
@@ -909,7 +997,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     if (i < 0) return { x: 0, z: -1, yaw: 0 };
     if (i >= NR) return { x: 0, z: -64, yaw: 0 };
     var r = ROOMS[i], face = r.side < 0 ? Math.PI / 2 : -Math.PI / 2;
-    if (r.kind === "drafts" && !subscribed) return { x: 0, z: r.z, yaw: face };
+    if (isLocked(r)) return { x: 0, z: r.z, yaw: face };
     return { x: r.side * 3.4, z: r.z, yaw: face };
   }
   function tween(s, my) {
@@ -951,7 +1039,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     var steps = plan(pose(idx));
     for (var i = 0; i < steps.length; i++) { var ok = await tween(steps[i], my); if (!ok) return; }
     moving = false;
-    if (idx >= 0 && idx < NR && ROOMS[idx].kind === "drafts" && !subscribed) openGate("room");
+    if (idx >= 0 && idx < NR && isLocked(ROOMS[idx])) openGate("room", ROOMS[idx]);
   }
   function nextIdx() {
     if (zone >= 0) return zone + 1 > NR ? -1 : zone + 1;
@@ -1030,30 +1118,34 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
 
   /* ---------- Subscribers-only door, time check and officers ---------- */
   var WARN_AT = 30, END_AT = 60; /* seconds inside the walk before the officers warn, then close it (subscribers have no limit) */
-  var gateEl = $("gate"), gateMode = "", frozen = false, active = 0, lastInput = performance.now(), warned = false, noticeTimer = 0, helpers = [], lastPrompt = 0;
+  var gateEl = $("gate"), gateMode = "", frozen = false, active = 0, lastInput = performance.now(), warned = false, noticeTimer = 0, helpers = [], lastPrompt = 0, gateRoom = null;
   function notice(txt, ms) { var n = $("notice"); if (!n) return; n.textContent = txt; n.hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(function () { n.hidden = true; }, ms || 7000); }
-  function spawnOfficers(n, maker) {
-    maker = maker || makeOfficer;
+  function spawnOfficers(n, maker, dist) {
+    maker = maker || makeOfficer; dist = dist || 2.6;
     if (!maker) return;
     var fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw), rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
     for (var i = 0; i < n; i++) {
       var side = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
-      var ox = state.x + fx * 2.6 + rx * side * 1.0, oz = state.z + fz * 2.6 + rz * side * 1.0;
+      var ox = state.x + fx * dist + rx * side * 0.8, oz = state.z + fz * dist + rz * side * 0.8;
       var o = maker(); o.position.set(ox, 0, oz); o.rotation.y = Math.atan2(state.x - ox, state.z - oz);
       scene.add(o); helpers.push(o);
     }
   }
   function clearOfficers() { helpers.forEach(function (o) { scene.remove(o); }); helpers = []; }
-  function openGate(mode) {
+  function nearLockGate() {
+    for (var i = 0; i < lockGates.length; i++) { var rr = lockGates[i].room; if (Math.abs(state.z - rr.z) < 1.0 && Math.abs(state.x) > 1.0 && (state.x < 0 ? -1 : 1) === rr.side) return lockGates[i]; }
+    return null;
+  }
+  function openGate(mode, rm) {
     if (!gateEl) return;
-    gateMode = mode; lastPrompt = performance.now();
+    gateMode = mode; gateRoom = rm || null; lastPrompt = performance.now();
     var room = mode === "room";
     $("gateEyebrow").textContent = room ? "Subscribers only" : "Time's up";
     $("gateTitle").textContent = room ? "This room opens for subscribers" : "Please subscribe first, then come back";
     $("gateText").textContent = room
-      ? "Ideas still forming are kept for the people who follow along. Subscribe with your email and the door opens."
+      ? (gateRoom ? gateRoom.name : "This room") + " is kept for the people who follow along. Subscribe with your email and every door opens."
       : "Your free time inside my mind is up, so the officers are closing the walk. Subscribe with your email, and you can come back and stay as long as you like.";
-    $("gateGo").textContent = room ? "Subscribe and open the door" : "Subscribe and come back";
+    $("gateGo").textContent = room ? "Subscribe and open the doors" : "Subscribe and come back";
     $("gateLater").hidden = !room; $("gateClassic").hidden = room;
     $("gateMsg").textContent = "";
     gateEl.hidden = false; velF = 0; velY = 0;
@@ -1062,24 +1154,25 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
   async function celebrate(idx) {
     var cur = $("curtain"); if (!cur) return;
     $("curtainTitle").textContent = "Congratulations!";
-    $("curtainText").textContent = "You are a subscriber now. Welcome to " + ROOMS[idx].name + ".";
+    $("curtainText").textContent = (idx >= 0 ? "You are a subscriber now. Welcome to " + ROOMS[idx].name + "." : "You are a subscriber now. Every room is open to you.") + " Two hostesses are waiting to welcome you.";
     cur.classList.add("down");
     await sleep(1300);
-    await Promise.all([go(idx), sleep(2600)]);
-    spawnOfficers(2, makeHostess);
+    if (idx >= 0) await Promise.all([go(idx), sleep(2600)]); else await sleep(2600);
+    spawnOfficers(2, makeHostess, 1.7);
     cur.classList.remove("down");
-    await sleep(14000);
+    await sleep(16000);
     clearOfficers();
   }
   function onSubscribed() {
     if (subscribed) return;
     subscribed = true;
-    var celebrateIdx = (lockGate && gateMode === "room") ? ROOMS.indexOf(lockGate.room) : -1;
-    if (lockGate) { scene.remove(lockGate.group); var k = binHits.indexOf(lockGate.hit); if (k >= 0) binHits.splice(k, 1); lockGate = null; }
-    var was = gateMode; gateEl.hidden = true; gateMode = "";
+    var target = gateRoom ? ROOMS.indexOf(gateRoom) : -1, was = gateMode;
+    lockGates.forEach(function (lg) { scene.remove(lg.group); var k = binHits.indexOf(lg.hit); if (k >= 0) binHits.splice(k, 1); });
+    lockGates = [];
+    gateEl.hidden = true; gateMode = ""; gateRoom = null;
     clearOfficers(); frozen = false; active = 0; warned = false;
-    if (celebrateIdx >= 0) celebrate(celebrateIdx);
-    else notice(was === "timeup" ? "Welcome back. Walk as long as you like." : "The door is open. Welcome in.", 6000);
+    if (started && was !== "timeup") celebrate(target);
+    else notice(was === "timeup" ? "Welcome back. Walk as long as you like." : "Every door is open. Welcome in.", 6000);
   }
   listen(window, "mk-subscribed", onSubscribed);
   $("gateForm").addEventListener("submit", function (e) {
@@ -1106,7 +1199,8 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
       if (!warned && active >= WARN_AT) { warned = true; spawnOfficers(2); notice("Officer: time check. You have been wandering a while. The walk closes in " + (END_AT - WARN_AT) + " seconds unless you subscribe.", 9000); setTimeout(clearOfficers, 9000); }
       if (active >= END_AT) { frozen = true; cancelAuto(); velF = 0; velY = 0; clearOfficers(); spawnOfficers(3); openGate("timeup"); }
     }
-    if (lockGate && !frozen && gateEl.hidden && now - lastPrompt > 15000 && Math.abs(state.z - lockGate.room.z) < 1.0 && Math.abs(state.x) > 1.0 && (state.x < 0 ? -1 : 1) === lockGate.room.side) openGate("room");
+    var nearG = lockGates.length ? nearLockGate() : null;
+    if (nearG && !frozen && gateEl.hidden && now - lastPrompt > 15000) openGate("room", nearG.room);
     if (!frozen && !dragging && !moving) {
       if (velF) { if (!moveForward(velF * dt)) velF = 0; velF *= Math.exp(-4 * dt); if (Math.abs(velF) < 0.02) velF = 0; }
       if (velY) { state.yaw += velY * dt; velY *= Math.exp(-5 * dt); if (Math.abs(velY) < 0.01) velY = 0; }
