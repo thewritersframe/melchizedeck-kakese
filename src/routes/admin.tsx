@@ -217,6 +217,10 @@ const COLLECTIONS: { key: string; label: string; extraMeta: MetaField[]; lockabl
     { name: "location", label: "Location" },
     { name: "url", label: "Related link (optional)" },
   ]},
+  { key: "institution", label: "Institutions (logos)", extraMeta: [
+    { name: "url", label: "Website link (optional)" },
+    { name: "relationship", label: "How I am connected (e.g. Alumnus, Delegate, Member)" },
+  ]},
   { key: "speech", label: "Showreel (videos)", extraMeta: [
     { name: "video_url", label: "Video file", type: "video" },
     { name: "external_url", label: "Or paste a YouTube / Vimeo / Facebook video link" },
