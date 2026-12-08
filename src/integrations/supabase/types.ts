@@ -501,6 +501,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_bundle_pick: {
+        Args: {
+          _email: string
+          _free_picks: number
+          _item_id: string
+          _order_ref: string
+        }
+        Returns: undefined
+      }
       get_like_stats: {
         Args: { _item_ids: string[]; _visitor_key: string }
         Returns: {
@@ -509,6 +518,7 @@ export type Database = {
           mine: boolean
         }[]
       }
+      get_unlocks_for_email: { Args: { _email: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
