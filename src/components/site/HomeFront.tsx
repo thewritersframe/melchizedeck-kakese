@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles, Compass } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useCollection, type ContentItem } from "@/lib/cms";
 
 export const TRUST_ITEMS = [
@@ -24,21 +25,21 @@ const find = (items: ContentItem[], q: string) =>
 
 export function HeroLinks() {
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm">
-      <Link to="/about-mind" className="text-white/85 underline-offset-4 hover:text-gold hover:underline">Walk through my mind</Link>
-      <Link to="/contact" className="text-white/85 underline-offset-4 hover:text-gold hover:underline">Partner with me</Link>
+    <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm">
+      <Button asChild className="h-auto whitespace-normal bg-gold px-5 py-3 text-primary-foreground hover:bg-gold/90"><Link to="/about-mind">Walk through my mind <ArrowRight /></Link></Button>
+      <Button asChild variant="outline" className="h-auto whitespace-normal border-cream/50 bg-transparent px-5 py-3 text-cream hover:bg-cream/10 hover:text-cream"><Link to="/contact">Partner with me</Link></Button>
     </div>
   );
 }
 
 export function TrustStrip() {
   return (
-    <section aria-label="Highlights" className="border-y border-border/60 bg-card/60">
-      <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-6 px-6 py-8 md:grid-cols-5">
+    <section aria-label="Highlights" className="home-painted-glass relative z-10 w-full border-t border-cream/20 bg-secondary/30 text-cream backdrop-blur-md">
+      <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-4 gap-y-3 px-6 py-4 md:grid-cols-5 md:gap-6 md:py-6">
         {TRUST_ITEMS.map((t) => (
           <li key={t.label} className="min-w-0">
-            <p className="font-accent text-[0.68rem] font-medium uppercase tracking-[0.2em] text-gold">{t.label}</p>
-            <p className="mt-1 break-words text-sm leading-snug text-foreground">{t.text}</p>
+            <p className="font-accent text-[0.68rem] font-medium uppercase text-gold">{t.label}</p>
+            <p className="mt-1 break-words font-accent text-sm leading-snug">{t.text}</p>
           </li>
         ))}
       </ul>
@@ -64,12 +65,7 @@ export function StartHere({ books: b0, scripts: s0, blogs: p0 }: { books: Conten
   const { data: blogs = [] } = useCollection("blog", { initialData: p0 });
   const book = find(books, "twenty revolutions") ?? books[0];
   const script = find(scripts, "hermano") ?? scripts[0];
-  const picks: ContentItem[] = [];
-  for (const q of ["poem", "oasis of ayan"]) {
-    const m = find(blogs, q);
-    if (m && !picks.includes(m)) picks.push(m);
-  }
-  for (const p of blogs) { if (picks.length >= 2) break; if (!picks.includes(p)) picks.push(p); }
+  const oasis = blogs.find((post) => post.title.trim().toLowerCase() === "oasis of ayan");
 
   return (
     <section className="bg-background py-20">
@@ -99,18 +95,15 @@ export function StartHere({ books: b0, scripts: s0, blogs: p0 }: { books: Conten
               </div>
             </article>
           )}
-          <article className={`${card} p-6`}>
-            <p className={eyebrow}>Words to read now</p>
-            <ul className="mt-4 space-y-5">
-              {picks.map((p) => (
-                <li key={p.id} className="min-w-0">
-                  <Link to="/blog" hash={p.slug ?? p.id} className="break-words font-serif text-xl text-foreground hover:text-gold">{p.title}</Link>
-                  <p className="mt-1 truncate text-sm text-muted-foreground">{excerpt(p, 120)}</p>
-                </li>
-              ))}
-            </ul>
-            <Link to="/blog" className={`${textLink} mt-auto pt-6`}>All writing <ArrowRight className="h-4 w-4" /></Link>
-          </article>
+          {oasis && <article className={card}>
+            <Cover key={oasis.image_url} item={oasis} />
+            <div className="flex flex-1 flex-col p-6">
+              <p className={eyebrow}>Words to read now</p>
+              <h3 className="mt-3 break-words font-serif text-2xl text-foreground">{oasis.title}</h3>
+              <p className="mt-3 break-words text-sm leading-relaxed text-muted-foreground">{excerpt(oasis)}</p>
+              <Link to="/blog/$slug" params={{ slug: oasis.slug || oasis.id }} className={`${textLink} mt-auto pt-5`}>Read Oasis of Ayan <ArrowRight className="h-4 w-4" /></Link>
+            </div>
+          </article>}
         </div>
       </div>
     </section>
@@ -121,13 +114,21 @@ export function MindWalkTeaser() {
   return (
     <section className="bg-background pb-20">
       <div className="mx-auto max-w-6xl px-6">
-        <div className="rounded-2xl border border-gold/70 bg-card p-8 md:p-12">
-          <p className={eyebrow}>Interactive</p>
-          <h2 className="mt-4 font-serif text-3xl text-foreground md:text-4xl">Walk through my mind</h2>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
-            A 3D corridor of rooms on memories, people, ambitions and the habits I am putting down. A different way to meet the writer.
-          </p>
-          <Link to="/about-mind" className={`${goldBtn} mt-8`}>Start the walk <ArrowRight className="h-4 w-4" /></Link>
+        <div className="home-mind-teaser grid items-center gap-6 overflow-hidden rounded-lg border border-gold/70 bg-card p-6 md:grid-cols-[1.2fr_1fr] md:p-12">
+          <div className="min-w-0">
+            <p className={`${eyebrow} flex items-center gap-2`}><Sparkles className="h-4 w-4" /> A little curiosity goes a long way</p>
+            <h2 className="mt-4 font-serif text-3xl text-foreground md:text-4xl">Walk through my mind</h2>
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
+              Come on in. There are memories around the corner, dreams behind the next door, and a few ideas still finding their feet. Where will your curiosity take you?
+            </p>
+            <Button asChild className="mt-6 h-auto bg-gold px-6 py-3 text-primary-foreground hover:bg-gold/90"><Link to="/about-mind"><Compass /> Start the walk <ArrowRight /></Link></Button>
+          </div>
+          <svg viewBox="0 0 360 240" className="home-mind-trail mx-auto w-full max-w-sm text-gold" aria-hidden="true" fill="none">
+            <path className="mind-trail-line" d="M10 205 C95 205 125 125 80 130 S70 210 180 170 S190 72 292 85" stroke="currentColor" strokeWidth="3" strokeDasharray="5 8" strokeLinecap="round" />
+            <g className="mind-door" stroke="currentColor" strokeWidth="3" strokeLinejoin="round"><path d="M268 110 V38 Q292 10 316 38 V110 Z" /><path d="M268 110 L297 120 V44 L268 38" fill="var(--color-secondary)" /><circle cx="288" cy="78" r="2" fill="currentColor" /></g>
+            <g className="mind-trail-star" stroke="currentColor" strokeWidth="2"><path d="M198 28 V48 M188 38 H208 M47 65 V81 M39 73 H55 M325 151 V171 M315 161 H335" /></g>
+            <g className="mind-trail-van" stroke="currentColor" strokeWidth="3" strokeLinejoin="round"><path d="M120 164 V141 Q120 136 126 136 H159 L174 150 V164 Z" fill="var(--color-card)" /><path d="M149 137 V151 H173 M128 144 H140" /><circle cx="133" cy="166" r="6" fill="var(--color-card)" /><circle cx="161" cy="166" r="6" fill="var(--color-card)" /></g>
+          </svg>
         </div>
       </div>
     </section>

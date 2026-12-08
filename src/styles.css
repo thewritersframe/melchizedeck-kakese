@@ -219,3 +219,21 @@
     repeating-linear-gradient(45deg, oklch(0.82 0.16 78 / 0.04) 0 1px, transparent 1px 40px),
     repeating-linear-gradient(-45deg, oklch(0.82 0.16 78 / 0.04) 0 1px, transparent 1px 40px);
 }
+
+/* Homepage-only glass lettering and a quiet invitation to the mind journey. */
+.home-opening { --cream: oklch(0.96 0.015 80); --gold: var(--primary); }
+.home-painted-glass { text-shadow: 0 1px 1px var(--color-secondary), 0 0 12px color-mix(in oklch, var(--cream) 18%, transparent); }
+.home-painted-glass li:nth-child(odd) { transform: rotate(-0.6deg); }
+.home-painted-glass li:nth-child(even) { transform: rotate(0.5deg); }
+.home-mind-trail .mind-trail-line { animation: mind-trail-drift 12s linear infinite; }
+.home-mind-trail .mind-trail-van { animation: mind-trail-bob 3s ease-in-out infinite; }
+.home-mind-trail .mind-trail-star { animation: mind-trail-spark 4s ease-in-out infinite; }
+.home-mind-teaser:hover .mind-door { transform: translateY(-3px); }
+.mind-door { transition: transform 400ms ease; }
+@keyframes mind-trail-drift { to { stroke-dashoffset: -78; } }
+@keyframes mind-trail-bob { 50% { transform: translateY(-4px) rotate(-1deg); } }
+@keyframes mind-trail-spark { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .home-mind-trail * { animation: none !important; transition: none; }
+  .home-mind-teaser:hover .mind-door { transform: none; }
+}

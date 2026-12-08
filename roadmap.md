@@ -15,3 +15,6 @@
 - [x] Verify contact form storage and Brevo delivered events; document external hosting requirements. Live deployment still requires publishing or external hosting secret configuration.
 - [ ] Add Vercel public-configuration fallbacks and explicit direct Brevo support without changing Lovable delivery.
 - [ ] Test form configuration and email routing; verify the contact submission flow.
+- [ ] Update homepage opening buttons and painted-glass credentials within the first screen.
+- [ ] Frame road-story photos fully and add a playful mind invitation and CMS-sourced Oasis of Ayan cover.
+- [ ] Verify the homepage on phone and desktop in both themes; leave changes unpublished.

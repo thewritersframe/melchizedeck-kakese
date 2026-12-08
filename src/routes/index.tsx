@@ -200,7 +200,7 @@ function Index() {
       {/* =========================================================
           HERO
       ========================================================== */}
-      <section className="relative -mt-px min-h-[88svh] overflow-hidden">
+      <section className="home-opening relative -mt-px flex min-h-[calc(100svh-5rem)] flex-col overflow-hidden">
         {/* Background poster */}
         <div
           aria-hidden
@@ -238,7 +238,7 @@ function Index() {
         />
 
         {/* Hero content */}
-        <div className="relative z-10 mx-auto flex min-h-[88svh] max-w-4xl flex-col items-center justify-center px-6 py-24 text-center">
+        <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-6 py-8 text-center md:py-12">
           <p className="text-xs font-medium font-accent uppercase tracking-[0.3em] text-gold">
             {(h?.eyebrow || "").trim() || "Tanzanian writer · screenwriter · youth advocate"}
           </p>
@@ -254,33 +254,11 @@ function Index() {
             </p>
           )}
 
-          {(h?.ctaPrimaryLabel || h?.ctaSecondaryLabel) && (
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-              {h?.ctaPrimaryLabel && (
-                <Link
-                  to={h.ctaPrimaryTo || "/books"}
-                  className="inline-flex items-center gap-2 rounded-md bg-gold px-6 py-3 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-                >
-                  {h.ctaPrimaryLabel}
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              )}
-
-              {h?.ctaSecondaryLabel && (
-                <Link
-                  to={h.ctaSecondaryTo || "/blog"}
-                  className="inline-flex rounded-md border border-white/50 px-6 py-3 text-sm text-white transition hover:bg-white/10"
-                >
-                  {h.ctaSecondaryLabel}
-                </Link>
-              )}
-            </div>
-          )}
           <HeroLinks />
         </div>
+        <TrustStrip />
       </section>
 
-      <TrustStrip />
       <StartHere books={preloaded.books} scripts={preloaded.scripts} blogs={preloaded.blogs} />
       <MindWalkTeaser />
 
