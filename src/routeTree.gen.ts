@@ -25,6 +25,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SpeechesRouteImport } from './routes/speeches'
 import { Route as SupportThanksRouteImport } from './routes/support-thanks'
 import { Route as UnlockRouteImport } from './routes/unlock'
+import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as BlogSlugRouteImport } from './routes/blog_.$slug'
 import { Route as EventsSlugRouteImport } from './routes/events_.$slug'
 import { Route as ScriptsIdRouteImport } from './routes/scripts_.$id'
@@ -111,6 +112,11 @@ const UnlockRoute = UnlockRouteImport.update({
   path: '/unlock',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UnsubscribeRoute = UnsubscribeRouteImport.update({
+  id: '/unsubscribe',
+  path: '/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogSlugRoute = BlogSlugRouteImport.update({
   id: '/blog_/$slug',
   path: '/blog/$slug',
@@ -154,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/speeches': typeof SpeechesRoute
   '/support-thanks': typeof SupportThanksRoute
   '/unlock': typeof UnlockRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/events/$slug': typeof EventsSlugRoute
   '/scripts/$id': typeof ScriptsIdRoute
@@ -177,6 +184,7 @@ export interface FileRoutesByTo {
   '/speeches': typeof SpeechesRoute
   '/support-thanks': typeof SupportThanksRoute
   '/unlock': typeof UnlockRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/events/$slug': typeof EventsSlugRoute
   '/scripts/$id': typeof ScriptsIdRoute
@@ -201,6 +209,7 @@ export interface FileRoutesById {
   '/speeches': typeof SpeechesRoute
   '/support-thanks': typeof SupportThanksRoute
   '/unlock': typeof UnlockRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/blog_/$slug': typeof BlogSlugRoute
   '/events_/$slug': typeof EventsSlugRoute
   '/scripts_/$id': typeof ScriptsIdRoute
@@ -226,6 +235,7 @@ export interface FileRouteTypes {
     | '/speeches'
     | '/support-thanks'
     | '/unlock'
+    | '/unsubscribe'
     | '/blog/$slug'
     | '/events/$slug'
     | '/scripts/$id'
@@ -249,6 +259,7 @@ export interface FileRouteTypes {
     | '/speeches'
     | '/support-thanks'
     | '/unlock'
+    | '/unsubscribe'
     | '/blog/$slug'
     | '/events/$slug'
     | '/scripts/$id'
@@ -272,6 +283,7 @@ export interface FileRouteTypes {
     | '/speeches'
     | '/support-thanks'
     | '/unlock'
+    | '/unsubscribe'
     | '/blog_/$slug'
     | '/events_/$slug'
     | '/scripts_/$id'
@@ -296,6 +308,7 @@ export interface RootRouteChildren {
   SpeechesRoute: typeof SpeechesRoute
   SupportThanksRoute: typeof SupportThanksRoute
   UnlockRoute: typeof UnlockRoute
+  UnsubscribeRoute: typeof UnsubscribeRoute
   BlogSlugRoute: typeof BlogSlugRoute
   EventsSlugRoute: typeof EventsSlugRoute
   ScriptsIdRoute: typeof ScriptsIdRoute
@@ -417,6 +430,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UnlockRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/unsubscribe': {
+      id: '/unsubscribe'
+      path: '/unsubscribe'
+      fullPath: '/unsubscribe'
+      preLoaderRoute: typeof UnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog_/$slug': {
       id: '/blog_/$slug'
       path: '/blog/$slug'
@@ -472,6 +492,7 @@ const rootRouteChildren: RootRouteChildren = {
   SpeechesRoute: SpeechesRoute,
   SupportThanksRoute: SupportThanksRoute,
   UnlockRoute: UnlockRoute,
+  UnsubscribeRoute: UnsubscribeRoute,
   BlogSlugRoute: BlogSlugRoute,
   EventsSlugRoute: EventsSlugRoute,
   ScriptsIdRoute: ScriptsIdRoute,
