@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { BOT_UA } from "@/lib/visits";
+
+type Row = { id: string; created_at: string; visitor_key: string; path: string; referrer: string | null; user_agent: string | null; country: string | null; city: string | null };
 
 function device(ua: string | null) {
   if (!ua) return "Unknown";
@@ -16,21 +19,34 @@ function source(ref: string | null) {
 
 export function VisitorTracker() {
   const { data, isLoading } = useQuery({
-    queryKey: ["site-visits"],
+    queryKey: ["site-visits-all"],
     refetchInterval: 30_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("site_visits").select("*").order("created_at", { ascending: false }).limit(500);
-      if (error) throw error;
-      return data ?? [];
+      // Read every row in pages of 1000, so the totals are exact and not limited to the latest few hundred.
+      const all: Row[] = [];
+      for (let from = 0; from < 100_000; from += 1000) {
+        const { data, error } = await supabase
+          .from("site_visits")
+          .select("id,created_at,visitor_key,path,referrer,user_agent,country,city")
+          .order("created_at", { ascending: false })
+          .range(from, from + 999);
+        if (error) throw error;
+        all.push(...((data ?? []) as Row[]));
+        if (!data || data.length < 1000) break;
+      }
+      return all;
     },
   });
 
   if (isLoading) return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading visits…</p>;
-  const rows = data ?? [];
+  const everything = data ?? [];
+  const rows = everything.filter((r) => !BOT_UA.test(r.user_agent ?? ""));
+  const botHits = everything.length - rows.length;
   const dayAgo = Date.now() - 864e5;
   const today = rows.filter((r) => new Date(r.created_at).getTime() > dayAgo);
   const visitors = new Set(rows.map((r) => r.visitor_key)).size;
-  const count = (key: (r: (typeof rows)[number]) => string) => {
+  const visitorsToday = new Set(today.map((r) => r.visitor_key)).size;
+  const count = (key: (r: Row) => string) => {
     const m: Record<string, number> = {};
     rows.forEach((r) => { const k = key(r); m[k] = (m[k] ?? 0) + 1; });
     return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6);
@@ -48,21 +64,21 @@ export function VisitorTracker() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[["Page views (last 500)", rows.length], ["Last 24 hours", today.length], ["Different devices", visitors]].map(([l, v]) => (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[["Page views (all time)", rows.length], ["Page views, last 24 hours", today.length], ["Different devices (all time)", visitors], ["Different devices, last 24 hours", visitorsToday]].map(([l, v]) => (
           <div key={l} className="rounded-xl border border-border/60 bg-card/60 p-4"><p className="text-xs uppercase tracking-widest text-muted-foreground">{l}</p><p className="mt-1 font-serif text-3xl text-cream">{v}</p></div>
         ))}
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <Box title="Top pages" items={count((r) => r.path)} />
-        <Box title="Countries" items={count((r) => [r.city, r.country].filter(Boolean).join(", ") || "Unknown")} />
+        <Box title="Countries" items={count((r) => r.country || "Unknown")} />
         <Box title="Came from" items={count((r) => source(r.referrer))} />
       </div>
       <div className="overflow-x-auto rounded-xl border border-border/60 bg-card/60">
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase tracking-widest text-muted-foreground"><tr>{["When", "Who", "Page", "Place", "Device", "From"].map((h) => <th key={h} className="p-3">{h}</th>)}</tr></thead>
           <tbody>
-            {rows.map((r) => (
+            {rows.slice(0, 100).map((r) => (
               <tr key={r.id} className="border-t border-border/40 text-muted-foreground">
                 <td className="whitespace-nowrap p-3">{new Date(r.created_at).toLocaleString()}</td>
                 <td className="p-3 text-cream">{label(r.visitor_key)}</td>
@@ -76,7 +92,7 @@ export function VisitorTracker() {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">Visitors are shown by device and rough location; names and emails are not known unless people contact you.</p>
+      <p className="text-xs text-muted-foreground">Totals count every recorded page view, not only the latest ones; the table shows the newest 100. {botHits ? `${botHits} crawler or bot hits are left out. ` : ""}Your own visits while signed in are not counted. Visitors are shown by device and rough location; names and emails are not known unless people contact you.</p>
     </div>
   );
 }
