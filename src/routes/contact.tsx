@@ -1,6 +1,7 @@
 import { pageHead } from "@/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteLayout } from "@/components/site/SiteLayout";
+import { InstitutionLogos } from "@/components/site/InstitutionLogos";
 import { useSection } from "@/lib/cms";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -66,6 +67,7 @@ function Contact() {
           </Button>
         </form>
       </section>
+      <InstitutionLogos compact />
     </SiteLayout>
   );
 }
