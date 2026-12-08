@@ -26,6 +26,7 @@ import { RoadStoriesSlideshow } from "@/components/site/RoadStoriesSlideshow";
 import { ExpandableText } from "@/components/site/ExpandableText";
 import { latestFirst } from "@/lib/journey";
 import { ArchiveHighlights } from "@/components/site/ArchiveHighlights";
+import { TrustStrip, StartHere, MindTeaser, PartnerBand } from "@/components/site/HomeFront";
 
 export const Route = createFileRoute("/")({
   loader: async () => {
@@ -238,11 +239,9 @@ function Index() {
 
         {/* Hero content */}
         <div className="relative z-10 mx-auto flex min-h-[88svh] max-w-4xl flex-col items-center justify-center px-6 py-24 text-center">
-          {h?.eyebrow && (
-            <p className="text-xs font-medium font-accent uppercase tracking-[0.3em] text-gold">
-              {h.eyebrow}
-            </p>
-          )}
+          <p className="text-xs font-medium font-accent uppercase tracking-[0.3em] text-gold">
+            {h?.eyebrow || "Tanzanian writer · screenwriter · youth advocate"}
+          </p>
 
           <RotatingHeadline
             prefix={h?.rotatingPrefix || "I am"}
@@ -277,8 +276,17 @@ function Index() {
               )}
             </div>
           )}
+
+          <p className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-white/80">
+            <Link to="/about-mind" className="inline-flex items-center gap-1 underline-offset-4 hover:text-white hover:underline">Walk through my mind<ArrowRight className="h-3.5 w-3.5" /></Link>
+            <Link to="/contact" className="inline-flex items-center gap-1 underline-offset-4 hover:text-white hover:underline">Partner with me<ArrowRight className="h-3.5 w-3.5" /></Link>
+          </p>
         </div>
       </section>
+
+      <TrustStrip />
+      <StartHere books={preloaded.books} scripts={preloaded.scripts} blogs={preloaded.blogs} />
+      <MindTeaser />
 
       {/* =========================================================
           FEATURED
@@ -426,6 +434,8 @@ function Index() {
           IMPACT NUMBERS
       ========================================================== */}
       <ImpactNumbers initialData={preloaded.impact} />
+
+      <PartnerBand />
 
       {/* =========================================================
           SUPPORT / VISION
