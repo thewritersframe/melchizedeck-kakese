@@ -1,27 +1,21 @@
 import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Sparkles, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { uploadMedia } from "@/lib/cms";
-import { suggestPalette } from "@/lib/palette.functions";
+import { suggestLocalPalette } from "@/lib/palette-local";
 import { contrastRatio, PALETTE_PAIRS } from "@/lib/contrast";
 
 export function PaletteAssistant({ onApply }: { onApply: (colors: Record<string, string>) => void }) {
-  const run = useServerFn(suggestPalette);
   const [goals, setGoals] = useState("");
   const [imageUrl, setImageUrl] = useState("");
-  const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ colors: Record<string, string>; rationale: string } | null>(null);
 
   const go = async () => {
     setLoading(true);
     try {
-      const r = await run({ data: { goals, imageUrl: imageUrl || undefined } });
-      if ("error" in r) toast.error(r.error);
-      else setResult(r);
+      setResult(await suggestLocalPalette(goals, imageUrl || undefined));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Something went wrong.");
     } finally { setLoading(false); }
@@ -36,22 +30,22 @@ export function PaletteAssistant({ onApply }: { onApply: (colors: Record<string,
         {imageUrl ? (
           <div className="relative">
             <img src={imageUrl} alt="Reference" className="h-16 w-24 rounded border border-border object-cover" />
-            <button type="button" aria-label="Remove reference image" onClick={() => setImageUrl("")} className="absolute -right-2 -top-2 rounded-full bg-card p-0.5 border border-border"><X className="h-3 w-3" /></button>
+            <button type="button" aria-label="Remove reference image" onClick={() => { URL.revokeObjectURL(imageUrl); setImageUrl(""); }} className="absolute -right-2 -top-2 rounded-full bg-card p-0.5 border border-border"><X className="h-3 w-3" /></button>
           </div>
         ) : (
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-accent/10">
-            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            {uploading ? "Uploading…" : "Add reference image"}
-            <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+            <Upload className="h-4 w-4" />
+            Add reference image
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => {
               const f = e.target.files?.[0]; if (!f) return;
-              setUploading(true);
-              try { setImageUrl(await uploadMedia(f)); } catch (err) { toast.error(err instanceof Error ? err.message : "Upload failed"); }
-              finally { setUploading(false); e.target.value = ""; }
+              if (imageUrl) URL.revokeObjectURL(imageUrl);
+              setImageUrl(URL.createObjectURL(f)); // read in this browser only, nothing is uploaded
+              e.target.value = "";
             }} />
           </label>
         )}
-        <Button type="button" onClick={go} disabled={loading || uploading || (!goals.trim() && !imageUrl)} className="bg-gold text-primary-foreground hover:opacity-90">
-          {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Thinking…</> : "Suggest palette"}
+        <Button type="button" onClick={go} disabled={loading || (!goals.trim() && !imageUrl)} className="bg-gold text-primary-foreground hover:opacity-90">
+          {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Reading colours…</> : "Suggest palette"}
         </Button>
       </div>
 
