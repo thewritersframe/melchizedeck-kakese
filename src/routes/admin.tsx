@@ -217,9 +217,14 @@ const COLLECTIONS: { key: string; label: string; extraMeta: MetaField[]; lockabl
     { name: "location", label: "Location" },
     { name: "url", label: "Related link (optional)" },
   ]},
+  { key: "highlight", label: "Hero highlights (strip under the hero)", extraMeta: [
+    { name: "label", label: "Small gold label (e.g. Founder, Delegate, Alumnus). The Title above is the main line" },
+  ]},
   { key: "institution", label: "Institutions (logos)", extraMeta: [
+    { name: "group", label: "Group heading (e.g. Hosted by, Programme partners, Delegations, Sponsors). Same words = same group" },
+    { name: "size", label: "Logo size: small, medium or large (default medium)" },
     { name: "url", label: "Website link (optional)" },
-    { name: "relationship", label: "How I am connected (e.g. Alumnus, Delegate, Member)" },
+    { name: "relationship", label: "How I am connected (optional, shown when hovering the logo)" },
   ]},
   { key: "speech", label: "Showreel (videos)", extraMeta: [
     { name: "video_url", label: "Video file", type: "video" },
