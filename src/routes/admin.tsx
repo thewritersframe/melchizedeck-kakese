@@ -41,6 +41,10 @@ const PAGES: { page: string; label?: string; sections: { key: string; label: str
       { name: "ctaSecondaryLabel", label: "Secondary button label" },
       { name: "ctaSecondaryTo", label: "Secondary button link" },
     ]},
+    { key: "logos", label: "Institutions logos (heading and note)", fields: [
+      { name: "title", label: "Heading above the logos (leave empty for the default)" },
+      { name: "note", label: "Small note under the logos (clear it to hide the note)", type: "textarea" },
+    ]},
     { key: "featured", label: "Featured Work", fields: [
       { name: "label", label: "Section label" },
       { name: "title", label: "Title" },
