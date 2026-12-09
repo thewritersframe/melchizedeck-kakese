@@ -26,7 +26,7 @@ import { RoadStoriesSlideshow } from "@/components/site/RoadStoriesSlideshow";
 import { ExpandableText } from "@/components/site/ExpandableText";
 import { latestFirst } from "@/lib/journey";
 import { ArchiveHighlights } from "@/components/site/ArchiveHighlights";
-import { HeroLinks, TrustStrip, StartHere, MindWalkTeaser, PartnerBand } from "@/components/site/HomeFront";
+import { HeroLinks, StartHere, MindWalkTeaser, PartnerBand } from "@/components/site/HomeFront";
 import { InstitutionLogos } from "@/components/site/InstitutionLogos";
 
 export const Route = createFileRoute("/")({
@@ -257,7 +257,6 @@ function Index() {
 
           <HeroLinks />
         </div>
-        <TrustStrip />
       </section>
 
       <StartHere books={preloaded.books} scripts={preloaded.scripts} blogs={preloaded.blogs} />
