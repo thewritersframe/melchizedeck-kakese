@@ -33,12 +33,16 @@ export function HeroLinks() {
 }
 
 export function TrustStrip() {
+  const { data: saved = [] } = useCollection("highlight");
+  const items = saved.length
+    ? saved.map((i) => ({ label: typeof i.meta?.label === "string" ? i.meta.label : "", text: i.title }))
+    : TRUST_ITEMS;
   return (
     <section aria-label="Highlights" className="home-painted-glass relative z-10 w-full border-t border-cream/20 bg-secondary/30 text-cream backdrop-blur-md">
-      <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-4 gap-y-3 px-6 py-4 md:grid-cols-5 md:gap-6 md:py-6">
-        {TRUST_ITEMS.map((t) => (
-          <li key={t.label} className="min-w-0">
-            <p className="font-accent text-[0.68rem] font-medium uppercase text-gold">{t.label}</p>
+      <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-4 gap-y-3 px-6 py-4 md:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] md:gap-6 md:py-6">
+        {items.map((t, n) => (
+          <li key={`${t.label}-${n}`} className="min-w-0">
+            {t.label && <p className="font-accent text-[0.68rem] font-medium uppercase text-gold">{t.label}</p>}
             <p className="mt-1 break-words font-accent text-sm leading-snug">{t.text}</p>
           </li>
         ))}
