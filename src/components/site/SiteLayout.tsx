@@ -127,7 +127,16 @@ export function SiteLayout({ children }: { children: ReactNode }) {
     }).join("");
     let el = document.getElementById("brand-colors") as HTMLStyleElement | null;
     if (!el) { el = document.createElement("style"); el.id = "brand-colors"; document.head.appendChild(el); }
-    el.textContent = css ? `:root,.dark,.light{${css}}` : "";
+    // Saved colours belong to the mode they were made for: a dark palette only applies in dark mode, a light one only in light mode,
+    // so the theme button still switches the site to its normal colours in the other mode.
+    let scope = ":root,.dark,.light";
+    const bgHex = /^#([0-9a-f]{6})$/i.exec((b.background ?? "").trim());
+    if (bgHex) {
+      const n = parseInt(bgHex[1], 16);
+      const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+      scope = lum < 0.5 ? ".dark" : ".light";
+    }
+    el.textContent = css ? `${scope}{${css}}` : "";
   }, [JSON.stringify(b)]);
   const { data: footer } = useSection<{ tagline?: string; copyright?: string } & Socials>("site", "footer");
   const { data: bgSection } = useSection<Record<string, string | undefined>>("site", "background");

@@ -41,6 +41,13 @@ const PAGES: { page: string; label?: string; sections: { key: string; label: str
       { name: "ctaSecondaryLabel", label: "Secondary button label" },
       { name: "ctaSecondaryTo", label: "Secondary button link" },
     ]},
+    { key: "mind_teaser", label: "Walk through my mind (home teaser)", fields: [
+      { name: "eyebrow", label: "Small line above the title" },
+      { name: "title", label: "Title" },
+      { name: "body", label: "Paragraph", type: "textarea" },
+      { name: "meta", label: "Small info line (e.g. 8 rooms · about 3 minutes · best on your phone)" },
+      { name: "button", label: "Button label" },
+    ]},
     { key: "logos", label: "Institutions logos (heading and note)", fields: [
       { name: "title", label: "Heading above the logos (leave empty for the default)" },
       { name: "note", label: "Small note under the logos (clear it to hide the note)", type: "textarea" },

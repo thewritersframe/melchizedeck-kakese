@@ -114,30 +114,7 @@ export function StartHere({ books: b0, scripts: s0, blogs: p0 }: { books: Conten
   );
 }
 
-export function MindWalkTeaser() {
-  return (
-    <section className="bg-background pb-20">
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="home-mind-teaser grid items-center gap-6 overflow-hidden rounded-lg border border-gold/70 bg-card p-6 md:grid-cols-[1.2fr_1fr] md:p-12">
-          <div className="min-w-0">
-            <p className={`${eyebrow} flex items-center gap-2`}><Sparkles className="h-4 w-4" /> A little curiosity goes a long way</p>
-            <h2 className="mt-4 font-serif text-3xl text-foreground md:text-4xl">Walk through my mind</h2>
-            <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
-              Come on in. There are memories around the corner, dreams behind the next door, and a few ideas still finding their feet. Where will your curiosity take you?
-            </p>
-            <Button asChild className="mt-6 h-auto bg-gold px-6 py-3 text-primary-foreground hover:bg-gold/90"><Link to="/about-mind"><Compass /> Start the walk <ArrowRight /></Link></Button>
-          </div>
-          <svg viewBox="0 0 360 240" className="home-mind-trail mx-auto w-full max-w-sm text-gold" aria-hidden="true" fill="none">
-            <path className="mind-trail-line" d="M10 205 C95 205 125 125 80 130 S70 210 180 170 S190 72 292 85" stroke="currentColor" strokeWidth="3" strokeDasharray="5 8" strokeLinecap="round" />
-            <g className="mind-door" stroke="currentColor" strokeWidth="3" strokeLinejoin="round"><path d="M268 110 V38 Q292 10 316 38 V110 Z" /><path d="M268 110 L297 120 V44 L268 38" fill="var(--color-secondary)" /><circle cx="288" cy="78" r="2" fill="currentColor" /></g>
-            <g className="mind-trail-star" stroke="currentColor" strokeWidth="2"><path d="M198 28 V48 M188 38 H208 M47 65 V81 M39 73 H55 M325 151 V171 M315 161 H335" /></g>
-            <g className="mind-trail-van" stroke="currentColor" strokeWidth="3" strokeLinejoin="round"><path d="M120 164 V141 Q120 136 126 136 H159 L174 150 V164 Z" fill="var(--color-card)" /><path d="M149 137 V151 H173 M128 144 H140" /><circle cx="133" cy="166" r="6" fill="var(--color-card)" /><circle cx="161" cy="166" r="6" fill="var(--color-card)" /></g>
-          </svg>
-        </div>
-      </div>
-    </section>
-  );
-}
+export { MindCorridorTeaser as MindWalkTeaser } from "./MindCorridorTeaser";
 
 export function PartnerBand() {
   return (
