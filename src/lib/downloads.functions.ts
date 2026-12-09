@@ -10,7 +10,17 @@ export const getBookDownload = createServerFn({ method: "POST" })
     const { data: item, error: itemError } = await supabaseAdmin.from("content_items").select("id, title, meta, published").eq("id", data.itemId).maybeSingle();
     if (itemError) {
       console.error("[download] lookup failed:", itemError.message);
-      throw new Error(`Could not read the book from the database: ${itemError.message}. Check SUPABASE_SERVICE_ROLE_KEY on Vercel.`);
+      const k = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+      let kind = k.startsWith("sb_secret_") ? "new secret key" : k.startsWith("sb_publishable_") ? "PUBLISHABLE key (wrong one)" : "unknown";
+      let ref = "?";
+      if (k.split(".").length === 3) {
+        try {
+          const c = JSON.parse(Buffer.from(k.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
+          kind = `legacy key, role=${c.role}`; ref = String(c.ref ?? "?");
+        } catch { kind = "legacy-looking key, unreadable"; }
+      }
+      const addr = String(import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "none").replace(/^https?:\/\//, "");
+      throw new Error(`Database rejected the key (${itemError.message}). Server uses ${addr}; key: ${kind}, ref ${ref}, length ${k.length}, raw length ${(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").length}.`);
     }
     if (!item) throw new Error("This book was not found in the database this server is connected to.");
     if (!item.published) throw new Error("This book is not published.");
