@@ -7,8 +7,13 @@ export const getBookDownload = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { getAdminDb } = await import("@/lib/admin-db.server");
     const supabaseAdmin = await getAdminDb();
-    const { data: item } = await supabaseAdmin.from("content_items").select("id, title, meta, published").eq("id", data.itemId).maybeSingle();
-    if (!item || !item.published) throw new Error("This book is not available.");
+    const { data: item, error: itemError } = await supabaseAdmin.from("content_items").select("id, title, meta, published").eq("id", data.itemId).maybeSingle();
+    if (itemError) {
+      console.error("[download] lookup failed:", itemError.message);
+      throw new Error(`Could not read the book from the database: ${itemError.message}. Check SUPABASE_SERVICE_ROLE_KEY on Vercel.`);
+    }
+    if (!item) throw new Error("This book was not found in the database this server is connected to.");
+    if (!item.published) throw new Error("This book is not published.");
     const meta = (item.meta ?? {}) as { pdf_path?: string; locked?: boolean };
     const path = typeof meta.pdf_path === "string" ? meta.pdf_path : "";
     if (!path || !path.startsWith("books/") || path.includes("..")) throw new Error("No download is available for this book yet.");
@@ -24,6 +29,9 @@ export const getBookDownload = createServerFn({ method: "POST" })
     const ext = (path.split(".").pop() || "pdf").toLowerCase();
     const filename = `${item.title.trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-").slice(0, 80) || "book"}.${ext}`;
     const { data: signed, error } = await supabaseAdmin.storage.from("media").createSignedUrl(path, 300, { download: filename });
-    if (error || !signed?.signedUrl) throw new Error("Could not prepare the download. Please try again.");
+    if (error || !signed?.signedUrl) {
+      console.error("[download] signed url failed:", error?.message);
+      throw new Error(`Could not prepare the download${error?.message ? `: ${error.message}` : ""}. Please try again.`);
+    }
     return { url: signed.signedUrl };
   });
