@@ -3,7 +3,7 @@ import { useCollection, useSection, type ContentItem } from "@/lib/cms";
 /**
  * Institutions and programmes I have worked with or been part of, grouped under headings
  * (e.g. "Programme partners", "Delegations", "Sponsors"). Managed in Admin > Collections > Institutions (logos).
- * Logos keep their own colours and sit on a light frosted-glass panel over the hero picture.
+ * Logos keep their own colours and sit on a light frosted-glass panel over the page's own background.
  */
 const SIZES: Record<string, { h: number; w: number }> = {
   small: { h: 34, w: 110 },
@@ -32,8 +32,9 @@ function Logo({ item }: { item: ContentItem }) {
 
 export function InstitutionLogos({ compact = false }: { compact?: boolean }) {
   const { data = [] } = useCollection("institution");
-  const { data: hero } = useSection<{ posterUrl?: string }>("home", "hero");
-  const poster = (hero?.content?.posterUrl || "").trim() || "/20260705_145620.jpg";
+  const { data: logos } = useSection<{ title?: string; note?: string }>("home", "logos");
+  const heading = (logos?.content?.title || "").trim() || "Programmes and institutions I have been part of";
+  const note = typeof logos?.content?.note === "string" ? logos.content.note.trim() : "Logos belong to their respective organisations and are shown to describe where I have taken part.";
   const items = data.filter((i) => i.title || i.image_url);
   if (!items.length) return null;
 
@@ -46,12 +47,10 @@ export function InstitutionLogos({ compact = false }: { compact?: boolean }) {
   });
 
   return (
-    <section aria-labelledby="institutions-title" className={`relative isolate overflow-hidden border-t border-border/40 ${compact ? "py-10" : "py-16"}`}>
-      <div aria-hidden className="absolute inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: `url("${poster}")` }} />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-black/55" />
+    <section aria-labelledby="institutions-title" className={`relative ${compact ? "py-10" : "py-16"}`}>
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="rounded-2xl border border-white/50 bg-white/65 px-5 py-10 text-neutral-900 shadow-2xl shadow-black/30 backdrop-blur-xl sm:px-10">
-          <h2 id="institutions-title" className="text-center font-serif text-2xl text-neutral-900 md:text-3xl">Programmes and institutions I have been part of</h2>
+          <h2 id="institutions-title" className="text-center font-serif text-2xl text-neutral-900 md:text-3xl">{heading}</h2>
           <div className="mt-10 space-y-12">
             {groups.map((g) => (
               <div key={g.name || "other"}>
@@ -68,7 +67,7 @@ export function InstitutionLogos({ compact = false }: { compact?: boolean }) {
               </div>
             ))}
           </div>
-          {!compact && <p className="mt-10 text-center text-xs text-neutral-700">Logos belong to their respective organisations and are shown to describe where I have taken part.</p>}
+          {!compact && note && <p className="mt-10 text-center text-xs text-neutral-700">{note}</p>}
         </div>
       </div>
     </section>
