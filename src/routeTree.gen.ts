@@ -29,6 +29,7 @@ import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as BlogSlugRouteImport } from './routes/blog_.$slug'
 import { Route as EventsSlugRouteImport } from './routes/events_.$slug'
 import { Route as ScriptsIdRouteImport } from './routes/scripts_.$id'
+import { Route as ApiPublicBookDownloadRouteImport } from './routes/api/public/book-download'
 import { Route as LibraryCollectionSlugRouteImport } from './routes/library_.$collection_.$slug'
 import { Route as ApiPublicSelcomWebhookRouteImport } from './routes/api/public/selcom/webhook'
 
@@ -132,6 +133,11 @@ const ScriptsIdRoute = ScriptsIdRouteImport.update({
   path: '/scripts/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicBookDownloadRoute = ApiPublicBookDownloadRouteImport.update({
+  id: '/api/public/book-download',
+  path: '/api/public/book-download',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LibraryCollectionSlugRoute = LibraryCollectionSlugRouteImport.update({
   id: '/library_/$collection_/$slug',
   path: '/library/$collection/$slug',
@@ -164,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/blog/$slug': typeof BlogSlugRoute
   '/events/$slug': typeof EventsSlugRoute
   '/scripts/$id': typeof ScriptsIdRoute
+  '/api/public/book-download': typeof ApiPublicBookDownloadRoute
   '/library/$collection/$slug': typeof LibraryCollectionSlugRoute
   '/api/public/selcom/webhook': typeof ApiPublicSelcomWebhookRoute
 }
@@ -188,6 +195,7 @@ export interface FileRoutesByTo {
   '/blog/$slug': typeof BlogSlugRoute
   '/events/$slug': typeof EventsSlugRoute
   '/scripts/$id': typeof ScriptsIdRoute
+  '/api/public/book-download': typeof ApiPublicBookDownloadRoute
   '/library/$collection/$slug': typeof LibraryCollectionSlugRoute
   '/api/public/selcom/webhook': typeof ApiPublicSelcomWebhookRoute
 }
@@ -213,6 +221,7 @@ export interface FileRoutesById {
   '/blog_/$slug': typeof BlogSlugRoute
   '/events_/$slug': typeof EventsSlugRoute
   '/scripts_/$id': typeof ScriptsIdRoute
+  '/api/public/book-download': typeof ApiPublicBookDownloadRoute
   '/library_/$collection_/$slug': typeof LibraryCollectionSlugRoute
   '/api/public/selcom/webhook': typeof ApiPublicSelcomWebhookRoute
 }
@@ -239,6 +248,7 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/events/$slug'
     | '/scripts/$id'
+    | '/api/public/book-download'
     | '/library/$collection/$slug'
     | '/api/public/selcom/webhook'
   fileRoutesByTo: FileRoutesByTo
@@ -263,6 +273,7 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/events/$slug'
     | '/scripts/$id'
+    | '/api/public/book-download'
     | '/library/$collection/$slug'
     | '/api/public/selcom/webhook'
   id:
@@ -287,6 +298,7 @@ export interface FileRouteTypes {
     | '/blog_/$slug'
     | '/events_/$slug'
     | '/scripts_/$id'
+    | '/api/public/book-download'
     | '/library_/$collection_/$slug'
     | '/api/public/selcom/webhook'
   fileRoutesById: FileRoutesById
@@ -312,6 +324,7 @@ export interface RootRouteChildren {
   BlogSlugRoute: typeof BlogSlugRoute
   EventsSlugRoute: typeof EventsSlugRoute
   ScriptsIdRoute: typeof ScriptsIdRoute
+  ApiPublicBookDownloadRoute: typeof ApiPublicBookDownloadRoute
   LibraryCollectionSlugRoute: typeof LibraryCollectionSlugRoute
   ApiPublicSelcomWebhookRoute: typeof ApiPublicSelcomWebhookRoute
 }
@@ -458,6 +471,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScriptsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/book-download': {
+      id: '/api/public/book-download'
+      path: '/api/public/book-download'
+      fullPath: '/api/public/book-download'
+      preLoaderRoute: typeof ApiPublicBookDownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/library_/$collection_/$slug': {
       id: '/library_/$collection_/$slug'
       path: '/library/$collection/$slug'
@@ -496,6 +516,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogSlugRoute: BlogSlugRoute,
   EventsSlugRoute: EventsSlugRoute,
   ScriptsIdRoute: ScriptsIdRoute,
+  ApiPublicBookDownloadRoute: ApiPublicBookDownloadRoute,
   LibraryCollectionSlugRoute: LibraryCollectionSlugRoute,
   ApiPublicSelcomWebhookRoute: ApiPublicSelcomWebhookRoute,
 }

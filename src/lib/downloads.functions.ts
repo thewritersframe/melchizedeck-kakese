@@ -5,43 +5,20 @@ import { z } from "zod";
 export const getBookDownload = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ itemId: z.string().uuid(), email: z.string().max(255).optional() }).parse(input))
   .handler(async ({ data }) => {
-    const { getAdminDb } = await import("@/lib/admin-db.server");
-    const supabaseAdmin = await getAdminDb();
-    const { data: item, error: itemError } = await supabaseAdmin.from("content_items").select("id, title, meta, published").eq("id", data.itemId).maybeSingle();
-    if (itemError) {
-      console.error("[download] lookup failed:", itemError.message);
-      const k = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
-      let kind = k.startsWith("sb_secret_") ? "new secret key" : k.startsWith("sb_publishable_") ? "PUBLISHABLE key (wrong one)" : "unknown";
-      let ref = "?";
-      if (k.split(".").length === 3) {
-        try {
-          const c = JSON.parse(Buffer.from(k.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
-          kind = `legacy key, role=${c.role}`; ref = String(c.ref ?? "?");
-        } catch { kind = "legacy-looking key, unreadable"; }
-      }
-      const addr = String(import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "none").replace(/^https?:\/\//, "");
-      throw new Error(`Database rejected the key (${itemError.message}). Server uses ${addr}; key: ${kind}, ref ${ref}, length ${k.length}, raw length ${(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").length}.`);
+    const { prepareBookDownload, KeyRejectedError, DOWNLOAD_ORIGIN } = await import("@/lib/book-download.server");
+    try {
+      return await prepareBookDownload(data.itemId, data.email);
+    } catch (e) {
+      const missingKey = e instanceof Error && e.message.includes("SUPABASE_SERVICE_ROLE_KEY");
+      if (!(e instanceof KeyRejectedError) && !missingKey) throw e;
     }
-    if (!item) throw new Error("This book was not found in the database this server is connected to.");
-    if (!item.published) throw new Error("This book is not published.");
-    const meta = (item.meta ?? {}) as { pdf_path?: string; locked?: boolean };
-    const path = typeof meta.pdf_path === "string" ? meta.pdf_path : "";
-    if (!path || !path.startsWith("books/") || path.includes("..")) throw new Error("No download is available for this book yet.");
-
-    if (meta.locked) {
-      const email = (data.email ?? "").trim().toLowerCase();
-      if (!email.includes("@")) throw new Error("Enter the email you used to unlock this book.");
-      const { data: rows } = await supabaseAdmin.from("unlocks").select("expires_at").eq("email", email).eq("item_id", item.id);
-      const ok = (rows ?? []).some((r) => !r.expires_at || new Date(r.expires_at).getTime() > Date.now());
-      if (!ok) throw new Error("Unlock this book first to download it.");
-    }
-
-    const ext = (path.split(".").pop() || "pdf").toLowerCase();
-    const filename = `${item.title.trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-").slice(0, 80) || "book"}.${ext}`;
-    const { data: signed, error } = await supabaseAdmin.storage.from("media").createSignedUrl(path, 300, { download: filename });
-    if (error || !signed?.signedUrl) {
-      console.error("[download] signed url failed:", error?.message);
-      throw new Error(`Could not prepare the download${error?.message ? `: ${error.message}` : ""}. Please try again.`);
-    }
-    return { url: signed.signedUrl };
+    // This host's server key is missing or rejected: let the Lovable-hosted site prepare the link instead.
+    const res = await fetch(`${DOWNLOAD_ORIGIN}/api/public/book-download`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(data),
+    }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { url?: string; error?: string } | null;
+    if (!res?.ok || !body?.url) throw new Error(body?.error ?? "Could not prepare the download. Please try again.");
+    return { url: body.url };
   });
