@@ -64,12 +64,36 @@ function paragraphs(text: string): string[] {
 
 const FONT = "Georgia,'Times New Roman',serif";
 
+/** Insert a standalone photo after the paragraph containing the cursor. */
+export function insertNewsletterPhoto(body: string, cursor: number, url: string, description: string) {
+  const position = Math.max(0, Math.min(cursor, body.length));
+  const remainder = body.slice(position);
+  const boundary = /\n\s*\n/.exec(remainder);
+  const end = boundary ? position + boundary.index : body.length;
+  const before = body.slice(0, end).trimEnd();
+  const after = body.slice(end).trimStart();
+  const alt = description.replace(/[\[\]\r\n]/g, " ").trim();
+  const marker = `![${alt}](${encodeURI(url).replace(/\(/g, "%28").replace(/\)/g, "%29")})`;
+  const prefix = before ? `${before}\n\n` : "";
+  return { body: `${prefix}${marker}\n\n${after}`, cursor: prefix.length + marker.length + 2 };
+}
+
+function newsletterImage(url: string, alt: string): string {
+  const src = url.trim();
+  if (!/^https?:\/\//i.test(src)) return "";
+  return `<img src="${esc(src)}" alt="${esc(alt)}" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:6px;margin:0 0 26px;">`;
+}
+
 export function buildNewsletterHtml(issue: NewsletterIssue, unsubscribeUrl: string, recipient = "you"): string {
   const year = new Date().getFullYear();
   const img = safeUrl(issue.imageUrl);
   const btnUrl = safeUrl(issue.buttonUrl);
   const body = paragraphs(issue.body)
-    .map((p) => `<p style="margin:0 0 18px;font:17px/1.65 ${FONT};color:#2b2118;">${inline(p).replace(/\n/g, "<br>")}</p>`)
+    .map((p) => {
+      const photo = /^!\[([^\]]*)\]\(([^\s]+)\)$/.exec(p);
+      if (photo) return newsletterImage(photo[2] ?? "", photo[1] ?? "");
+      return `<p style="margin:0 0 18px;font:17px/1.65 ${FONT};color:#2b2118;">${inline(p).replace(/\n/g, "<br>")}</p>`;
+    })
     .join("");
   const closing = issue.closing.trim()
     ? `<p style="margin:0 0 18px;font:17px/1.65 ${FONT};color:#2b2118;">${inline(issue.closing)}</p>`
@@ -80,9 +104,7 @@ export function buildNewsletterHtml(issue: NewsletterIssue, unsubscribeUrl: stri
   const button = btnUrl && issue.buttonLabel.trim()
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 26px;"><tr><td style="background:#a06800;border-radius:6px;"><a href="${esc(btnUrl)}" style="display:inline-block;padding:14px 28px;font:bold 16px Arial,Helvetica,sans-serif;color:#ffffff;text-decoration:none;">${esc(issue.buttonLabel)}</a></td></tr></table>`
     : "";
-  const image = img
-    ? `<img src="${esc(img)}" alt="${esc(issue.imageAlt)}" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:6px;margin:0 0 26px;">`
-    : "";
+  const image = newsletterImage(img, issue.imageAlt);
   const social = SOCIALS.map(([n, u]) => `<a href="${esc(u)}" style="color:#e8c46a;text-decoration:underline;">${n}</a>`).join(" &nbsp;·&nbsp; ");
 
   return `<!doctype html>
@@ -112,7 +134,7 @@ ${body}${image}${button}${closing}${sign}
 }
 
 export function buildNewsletterText(issue: NewsletterIssue, unsubscribeUrl: string): string {
-  const plain = (s: string) => s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, "$1 ($2)").replace(/\*\*([^*]+)\*\*/g, "$1");
+  const plain = (s: string) => s.replace(/!\[([^\]]*)\]\(([^\s]+)\)/g, (_m, alt: string, url: string) => /^https?:\/\//i.test(url) ? `Photo${alt ? `: ${alt}` : ""} (${url})` : "").replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, "$1 ($2)").replace(/\*\*([^*]+)\*\*/g, "$1");
   return [
     issue.headline.trim(),
     issue.greeting.trim(),

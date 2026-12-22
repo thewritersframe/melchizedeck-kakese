@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { sendNewsletterBatch, sendNewsletterTest } from "@/lib/newsletter.functions";
-import { buildNewsletterHtml, EMPTY_ISSUE, type NewsletterIssue } from "@/lib/newsletter-template";
+import { buildNewsletterHtml, EMPTY_ISSUE, insertNewsletterPhoto, type NewsletterIssue } from "@/lib/newsletter-template";
 
 const DRAFT_KEY = "mk-newsletter-draft";
 
@@ -33,6 +33,9 @@ export function NewsletterComposer() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<"" | "test" | "send" | "upload">("");
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
+  const photoCursor = useRef<number | null>(null);
+  const [photoDescription, setPhotoDescription] = useState("");
 
   const { data: count } = useQuery({
     queryKey: ["nl-sub-count"],
@@ -67,13 +70,22 @@ export function NewsletterComposer() {
     return t;
   }
 
-  async function upload(file: File | undefined) {
+  async function upload(file: File | undefined, inMessage = false) {
     if (!file) return;
+    const cursor = photoCursor.current ?? issue.body.length;
+    const description = photoDescription;
     setBusy("upload");
     try {
       const url = await uploadMedia(file);
-      setIssue((p) => ({ ...p, imageUrl: url }));
-      toast.success("Image added");
+      if (inMessage) {
+        setIssue((p) => ({ ...p, body: insertNewsletterPhoto(p.body, cursor, url, description).body }));
+        photoCursor.current = null;
+        setPhotoDescription("");
+        toast.success("Photo inserted after your paragraph");
+      } else {
+        setIssue((p) => ({ ...p, imageUrl: url }));
+        toast.success("Image added");
+      }
     } catch (e) { toast.error(e instanceof Error ? e.message : "Upload failed"); }
     finally { setBusy(""); }
   }
@@ -125,15 +137,21 @@ export function NewsletterComposer() {
           <Field label="Headline"><Input value={issue.headline} onChange={set("headline")} /></Field>
           <Field label="Greeting"><Input value={issue.greeting} onChange={set("greeting")} /></Field>
           <Field label="Message (blank line = new paragraph)">
-            <Textarea rows={10} value={issue.body} onChange={set("body")} placeholder={"Write naturally.\n\nUse **bold** and [link text](https://example.com)."} />
+            <Textarea ref={messageRef} rows={10} value={issue.body} onChange={set("body")} onSelect={() => { photoCursor.current = messageRef.current?.selectionStart ?? null; }} disabled={busy === "upload"} placeholder={"Write naturally.\n\nUse **bold** and [link text](https://example.com)."} />
           </Field>
+          <p className="text-xs text-muted-foreground">Click in a paragraph, then insert a photo below it. Repeat for more photos. Photo markers can be moved or deleted like text.</p>
+          <Field label="Inserted photo description (optional)"><Input value={photoDescription} onChange={(e) => setPhotoDescription(e.target.value)} /></Field>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gold">
+            <Upload className="h-4 w-4" /> Insert photo after paragraph
+            <input type="file" aria-label="Insert photo after paragraph" accept="image/*" className="hidden" disabled={busy !== ""} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void upload(file, true); }} />
+          </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Image URL (optional)"><Input value={issue.imageUrl} onChange={set("imageUrl")} placeholder="https://…" /></Field>
             <Field label="Image description"><Input value={issue.imageAlt} onChange={set("imageAlt")} /></Field>
           </div>
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gold">
-            {busy === "upload" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload an image
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
+            {busy === "upload" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload an image at the end
+            <input type="file" accept="image/*" className="hidden" disabled={busy !== ""} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void upload(file); }} />
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Button text"><Input value={issue.buttonLabel} onChange={set("buttonLabel")} placeholder="Read the full story" /></Field>
