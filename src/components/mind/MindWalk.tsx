@@ -110,6 +110,12 @@ const CSS = `
 .mw .curtain h2 { margin: 0 0 8px; font: 500 clamp(30px, 8vw, 52px)/1.05 var(--display); }
 .mw .curtain p { margin: 0; font-size: 18px; }
 @media (prefers-reduced-motion: reduce) { .mw .curtain { transition-duration: .01s; } }
+.mw .vid { position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8, 6, 4, .9); }
+.mw .vid[hidden] { display: none; }
+.mw .vidwrap { width: min(900px, 100%); display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.mw .vidbox { width: 100%; aspect-ratio: 16 / 9; max-height: 70svh; background: #000; border-radius: 12px; overflow: hidden; }
+.mw .vidbox video, .mw .vidbox iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+.mw .vidcap { margin: 0; color: #fff1d6; text-align: center; }
 .mw .gate h2 { margin: 0; font: 500 clamp(24px, 5vw, 32px)/1.1 var(--display); text-wrap: balance; }
 .mw .gate p { margin: 0; }
 .mw .gate form { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -218,6 +224,14 @@ export default function MindWalk({ content }: { content: MindContent }) {
         <div className="actions">
           <button id="gateLater" type="button">Not now</button>
           <a id="gateClassic" href="/about" hidden>Read the classic About instead</a>
+        </div>
+      </div>
+
+      <div className="vid" id="vid" hidden role="dialog" aria-label="Video">
+        <div className="vidwrap">
+          <div className="vidbox" id="vidBox" />
+          <p className="vidcap" id="vidCap" />
+          <div className="actions"><button className="primary" id="vidClose" type="button">Close video</button></div>
         </div>
       </div>
 
