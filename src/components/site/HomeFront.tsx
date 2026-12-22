@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Sparkles, Compass } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useCollection, type ContentItem } from "@/lib/cms";
+import { useCollection, useSection, type ContentItem } from "@/lib/cms";
 
 export const TRUST_ITEMS = [
   { label: "Founder", text: "The Writer's Frame" },
@@ -117,9 +117,17 @@ export function StartHere({ books: b0, scripts: s0, blogs: p0 }: { books: Conten
 export { MindCorridorTeaser as MindWalkTeaser } from "./MindCorridorTeaser";
 
 export function PartnerBand() {
+  const { data: section } = useSection<{ imageUrl?: string }>("home", "partner");
+  const imageUrl = section?.content?.imageUrl?.trim() || "";
+  const [failedUrl, setFailedUrl] = useState("");
+  const hasPhoto = !!imageUrl && failedUrl !== imageUrl;
   return (
-    <section className="border-t border-border/60 bg-background py-20">
-      <div className="mx-auto max-w-4xl px-6 text-center">
+    <section aria-label="Partner, invite or nominate" className="relative isolate overflow-hidden border-t border-border/60 bg-background py-20">
+      {hasPhoto && <>
+        <img src={imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailedUrl(imageUrl)} className="absolute inset-0 -z-20 h-full w-full object-cover" />
+        <div className="absolute inset-0 -z-10 bg-background/85" />
+      </>}
+      <div className="relative mx-auto max-w-4xl px-6 text-center">
         <p className={eyebrow}>Partner, invite or nominate</p>
         <h2 className="mt-4 font-serif text-3xl text-foreground md:text-4xl">Looking for a young writer and community builder?</h2>
         <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
