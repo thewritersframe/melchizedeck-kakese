@@ -20,6 +20,7 @@ import { MarkPaidButton } from "@/components/admin/MarkPaidButton";
 import { PaletteAssistant } from "@/components/admin/PaletteAssistant";
 import { NewsletterComposer } from "@/components/admin/NewsletterComposer";
 import { MIND_SECTIONS, readPairs, type MindPair } from "@/lib/mind";
+import { csvCell } from "@/lib/csv";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Website Admin | Melchizedeck Kakese" }, { name: "description", content: "Manage biography photos, writing and events on Melchizedeck Kakese’s website." }, { property: "og:title", content: "Website Admin | Melchizedeck Kakese" }, { property: "og:description", content: "Manage biography photos, writing and events on Melchizedeck Kakese’s website." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -868,7 +869,7 @@ function Broadcast({ emails }: { emails: string[] }) {
   }
 
   function downloadCsv() {
-    const csv = ["email", ...emails].join("\n");
+    const csv = ["email", ...emails].map(csvCell).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;

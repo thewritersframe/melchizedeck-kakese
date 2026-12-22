@@ -66,14 +66,40 @@ function computeHeaders(apiKey: string, apiSecret: string, data: Record<string, 
   };
 }
 
-/** Derives the public origin of the current request for webhook/redirect URLs. */
+const DEFAULT_PUBLIC_ORIGIN = "https://melchizedeck-kakese.lovable.app";
+const TRUSTED_ORIGINS = new Set([
+  DEFAULT_PUBLIC_ORIGIN,
+  "https://melchizedeck-kakese.vercel.app",
+  "https://id-preview--1a55176a-6f28-4b9c-8d4e-5352ea616957.lovable.app",
+]);
+
+function normalizeTrustedOrigin(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    const isLocal = url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+    if ((url.protocol !== "https:" && !isLocal) || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
+    return TRUSTED_ORIGINS.has(url.origin) || isLocal ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Only known site hosts may receive buyers or Selcom webhooks after checkout. */
+export function resolveTrustedOrigin(originHeader: string | null, hostHeader: string | null, protocolHeader: string | null): string {
+  const fromOrigin = normalizeTrustedOrigin(originHeader);
+  if (fromOrigin) return fromOrigin;
+  const protocol = protocolHeader === "http" ? "http" : "https";
+  const fromHost = normalizeTrustedOrigin(hostHeader ? `${protocol}://${hostHeader}` : null);
+  return fromHost ?? DEFAULT_PUBLIC_ORIGIN;
+}
+
 function getOrigin(): string {
-  const origin = getRequestHeader("origin");
-  if (origin) return origin.replace(/\/$/, "");
-  const host = getRequestHeader("host");
-  const proto = getRequestHeader("x-forwarded-proto") ?? "https";
-  if (host) return `${proto}://${host}`.replace(/\/$/, "");
-  return "";
+  return resolveTrustedOrigin(
+    getRequestHeader("origin") ?? null,
+    getRequestHeader("host") ?? null,
+    getRequestHeader("x-forwarded-proto") ?? null,
+  );
 }
 
 export function buildReturnUrls(
