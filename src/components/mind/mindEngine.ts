@@ -17,7 +17,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
   var cu = content.ui;
   var ROOMS = content.rooms.map(function (r, i) {
     return { side: r.side === "left" ? -1 : 1, code: r.code, hemi: r.side === "left" ? cu.leftHemi + " · " + cu.roots : cu.rightHemi + " · " + cu.reach,
-      name: r.name, place: r.place, kind: r.kind, color: r.color, text: r.text, meaning: r.meaning, photos: r.photos, walls: r.walls || [], z: -9 - 7 * i };
+      name: r.name, place: r.place, kind: r.kind, color: r.color, text: r.text, meaning: r.meaning, photos: r.photos, walls: r.walls || [], video: r.video || null, z: -9 - 7 * i };
   });
   var EXIT = { exit: true, code: "End", hemi: "The end of the corridor", name: content.end.name, place: content.end.place, color: 0xfff0c8,
     text: content.end.text, meaning: content.end.meaning };
@@ -370,12 +370,12 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
   var AMBSTEPS = (content.rooms.filter(function (r) { return r.kind === "ambition"; })[0] || { steps: [] }).steps || [];
   var AMB = null, AMBS = 1;
   /* Photos load nearest-room first, three at a time, and show a quiet "Loading" frame until the real picture arrives. */
-  var photoCache = {}, imgQueue = [], imgActive = 0;
+  var photoCache = {}, imgQueue = [], imgActive = 0, imgTotal = 0, imgDone = 0;
   function pumpImages() {
-    while (imgActive < 3 && imgQueue.length) {
+    while (imgActive < 6 && imgQueue.length) {
       imgQueue.sort(function (a, b) { return a.pri - b.pri; });
       var job = imgQueue.shift(); imgActive++;
-      job.run(function () { imgActive--; pumpImages(); });
+      job.run(function () { imgActive--; imgDone++; showPreload(); pumpImages(); });
     }
   }
   function photoTex(url, i, pri) {
@@ -389,7 +389,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     } else { var ph = placeholderPhoto(i); x.drawImage(ph.image, 0, 0, 640, 480); ph.dispose(); }
     var tex = new THREE.CanvasTexture(c); texList.push(tex);
     if (url) {
-      photoCache[url] = tex;
+      photoCache[url] = tex; imgTotal++;
       imgQueue.push({ pri: pri === undefined ? 9 : pri, run: function (done) {
         var img = new Image(); img.crossOrigin = "anonymous"; img.decoding = "async";
         img.onload = function () {
@@ -620,8 +620,87 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
       [s * 7.7, 1.85, nz, Math.PI, 1.6, 1.2],
       [cxw, 1.85, r.z - 2.2, s * Math.PI / 2, 1.3, 1.0]
     ];
-    P.slice(0, 8).forEach(function (p, i) { var sl = slots[i]; hangPicture(sl[0], sl[1], sl[2], sl[3], sl[4], sl[5], p, i); });
+    var vs = r.video && hangScreen(r.video, r, bx, 1.95, r.z, -s * Math.PI / 2, 2.4) ? 1 : 0;
+    P.slice(0, 8 - vs).forEach(function (p, i) { var sl = slots[i + vs]; hangPicture(sl[0], sl[1], sl[2], sl[3], sl[4], sl[5], p, i); });
   }
+
+
+  /* ---------- Video screens: on a room's back wall and on the corridor walls ---------- */
+  var vscreens = [], vidHits = [], videoOpen = false;
+  function videoInfo(v) {
+    if (!v) return null;
+    var u = String(v.url || "").trim(), l = String(v.link || "").trim();
+    if (u) return { kind: "file", src: u };
+    var m = l.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/i);
+    if (m) return { kind: "embed", src: "https://www.youtube-nocookie.com/embed/" + m[1] + "?autoplay=1&rel=0&playsinline=1" };
+    m = l.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+    if (m) return { kind: "embed", src: "https://player.vimeo.com/video/" + m[1] + "?autoplay=1" };
+    if (/^https?:\/\/\S+\.(mp4|webm|mov|m4v|ogg)(\?\S*)?$/i.test(l)) return { kind: "file", src: l };
+    return null;
+  }
+  function screenFace(caption) {
+    var c = document.createElement("canvas"); c.width = 640; c.height = 360; var x = c.getContext("2d");
+    var g = x.createLinearGradient(0, 0, 640, 360); g.addColorStop(0, "#1b1510"); g.addColorStop(1, "#33271a"); x.fillStyle = g; x.fillRect(0, 0, 640, 360);
+    x.fillStyle = "rgba(255,226,176,0.92)"; x.beginPath(); x.arc(320, 140, 54, 0, 6.283); x.fill();
+    x.fillStyle = "#2a1f15"; x.beginPath(); x.moveTo(302, 110); x.lineTo(302, 170); x.lineTo(350, 140); x.closePath(); x.fill();
+    x.textAlign = "center"; x.textBaseline = "middle";
+    if (caption) { x.fillStyle = "#fff1d6"; x.font = "500 30px 'Playfair Display', Georgia, serif"; x.fillText(caption.length > 36 ? caption.slice(0, 34) + "…" : caption, 320, 252); }
+    x.fillStyle = "rgba(255,226,176,0.6)"; x.font = "400 22px system-ui, sans-serif"; x.fillText("Tap to watch", 320, 312);
+    var t = new THREE.CanvasTexture(c); texList.push(t); return t;
+  }
+  function hangScreen(def, owner, px, py, pz, rotY, w) {
+    var info = videoInfo(def); if (!info) return false;
+    var h = w * 9 / 16, g = new THREE.Group(); g.position.set(px, py, pz); g.rotation.y = rotY;
+    g.add(mk(new THREE.BoxGeometry(w + 0.2, h + 0.2, 0.08), frameMat));
+    var gl = mk(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.09), goldMat); gl.position.z = -0.002; g.add(gl);
+    var mat = new THREE.MeshBasicMaterial({ map: screenFace(def.caption) });
+    var scr = mk(new THREE.PlaneGeometry(w, h), mat); scr.position.z = 0.05; g.add(scr);
+    var lamp = mk(new THREE.BoxGeometry(Math.min(0.8, w * 0.4), 0.03, 0.08), lampMat); lamp.position.set(0, h / 2 + 0.2, 0.06); g.add(lamp);
+    var hit = mk(new THREE.PlaneGeometry(w + 0.3, h + 0.3), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    hit.position.z = 0.08; hit.userData.video = def; g.add(hit); vidHits.push(hit);
+    vscreens.push({ info: info, mat: mat, owner: owner, x: px, z: pz, video: null });
+    scene.add(g); return true;
+  }
+  function startVideo(v) {
+    var el = document.createElement("video");
+    el.crossOrigin = "anonymous"; el.muted = true; el.loop = true; el.playsInline = true; el.setAttribute("playsinline", ""); el.preload = "auto"; el.src = v.info.src;
+    el.addEventListener("loadeddata", function () {
+      if (!alive) return;
+      var vt = new THREE.VideoTexture(el); vt.minFilter = THREE.LinearFilter; vt.magFilter = THREE.LinearFilter;
+      v.mat.map = vt; v.mat.needsUpdate = true;
+      try { if (el.paused) el.currentTime = 0.05; } catch (e) {}
+    });
+    v.video = el; try { el.load(); } catch (e) {}
+  }
+  function videoTick() {
+    var best = null, bd = 1e9;
+    for (var i = 0; i < vscreens.length; i++) {
+      var v = vscreens[i]; if (v.info.kind !== "file") continue;
+      var d = Math.hypot(v.x - state.x, v.z - state.z);
+      if (d < 14 && !v.video && !(v.owner && isLocked(v.owner))) startVideo(v);
+      if (d < bd && d < 7.5 && !(v.owner && isLocked(v.owner)) && !videoOpen && started) { bd = d; best = v; }
+    }
+    for (var k = 0; k < vscreens.length; k++) {
+      var s = vscreens[k]; if (!s.video) continue;
+      if (s === best) { if (s.video.paused) { var pr = s.video.play(); if (pr && pr.catch) pr.catch(function () {}); } }
+      else if (!s.video.paused) s.video.pause();
+    }
+  }
+  function openVideo(def) {
+    var info = videoInfo(def); if (!info) return;
+    var box = $("vidBox"); box.innerHTML = ""; var el;
+    if (info.kind === "file") { el = document.createElement("video"); el.src = info.src; el.controls = true; el.autoplay = true; el.playsInline = true; el.setAttribute("playsinline", ""); }
+    else { el = document.createElement("iframe"); el.src = info.src; el.allow = "autoplay; fullscreen; picture-in-picture"; el.allowFullscreen = true; el.title = def.caption || "Video"; el.setAttribute("referrerpolicy", "strict-origin-when-cross-origin"); }
+    box.appendChild(el);
+    $("vidCap").textContent = def.caption || "";
+    vscreens.forEach(function (s) { if (s.video && !s.video.paused) s.video.pause(); });
+    $("vid").hidden = false; videoOpen = true; velF = 0; velY = 0;
+  }
+  function closeVideo() { var box = $("vidBox"); if (box) box.innerHTML = ""; var v = $("vid"); if (v) v.hidden = true; videoOpen = false; }
+  (content.corridorVideos || []).forEach(function (cv2) {
+    var slots = [[-1.84, -16.5, Math.PI / 2], [1.84, -23.5, -Math.PI / 2], [1.84, -37, -Math.PI / 2], [-1.84, -44.5, Math.PI / 2]], sl = slots[cv2.slot];
+    if (sl) hangScreen(cv2.video, null, sl[0], 1.55, sl[1], sl[2], 1.7);
+  });
 
   var ticking = [];
   ROOMS.forEach(function (r) {
@@ -933,8 +1012,8 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     var rect = cv.getBoundingClientRect();
     binNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     binRay.setFromCamera(binNdc, camera);
-    var hits = binRay.intersectObjects(binHits, false);
-    if (hits.length && hits[0].distance < 9) { var ho = hits[0].object; if (ho.userData.gate) openGate("room", ho.userData.room); else openBin(ho.userData.bin); }
+    var hits = binRay.intersectObjects(binHits.concat(vidHits), false);
+    if (hits.length && hits[0].distance < 9) { var ho = hits[0].object; if (ho.userData.video) openVideo(ho.userData.video); else if (ho.userData.gate) openGate("room", ho.userData.room); else openBin(ho.userData.bin); }
   }
   var cv = renderer.domElement, ptrs = new Map(), pinch0 = 0, zoom0 = 1, dragging = false, lastT = 0;
   function setZoom(z) { zoom = clamp(z, 0.75, 2.4); camera.fov = baseFov / zoom; camera.updateProjectionMatrix(); }
@@ -980,6 +1059,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
   listen(window, "keydown", function (e) {
     if (frozen) return;
     if (e.ctrlKey || e.metaKey || e.altKey || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+    if (videoOpen) { if (e.key === "Escape") closeVideo(); return; }
     if (!$("bin").hidden && e.key === "Escape") { closeBin(); return; }
     if (!textview.hidden) { if (e.key === "Escape") showText(false); return; }
     var k = e.key.toLowerCase();
@@ -1097,6 +1177,16 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     zone = z; if (z >= 0) visited[z] = true;
     paint(); if (started) swapCard();
   }
+  var enterBtn = $("enter"), enterLabel = cIntro.enter, preloadDone = false;
+  function showPreload() {
+    if (preloadDone || !enterBtn) return;
+    if (imgDone >= imgTotal) { preloadDone = true; enterBtn.disabled = false; enterBtn.textContent = enterLabel; return; }
+    enterBtn.disabled = true; enterBtn.textContent = "Preparing the corridor… " + Math.round(100 * imgDone / imgTotal) + "%";
+  }
+  showPreload();
+  var preloadTimer = setTimeout(function () { if (!preloadDone) { preloadDone = true; enterBtn.disabled = false; enterBtn.textContent = enterLabel; } }, 25000);
+  cleanups.push(function () { clearTimeout(preloadTimer); });
+  $("vidClose").addEventListener("click", closeVideo);
   $("enter").addEventListener("click", function () {
     started = true; intro.hidden = true; card.hidden = false; $("navs").hidden = false; fill(zone); body.classList.remove("hide"); paint();
   });
@@ -1194,7 +1284,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
     var t = now / 1000;
 
-    if (started && !subscribed && !frozen && !document.hidden) {
+    if (started && !subscribed && !frozen && !document.hidden && !videoOpen) {
       active += dt;
       if (!warned && active >= WARN_AT) { warned = true; spawnOfficers(2); notice("Officer: time check. You have been wandering a while. The walk closes in " + (END_AT - WARN_AT) + " seconds unless you subscribe.", 9000); setTimeout(clearOfficers, 9000); }
       if (active >= END_AT) { frozen = true; cancelAuto(); velF = 0; velY = 0; clearOfficers(); spawnOfficers(3); openGate("timeup"); }
@@ -1212,6 +1302,7 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
       if (keys.arrowright || keys.d) state.yaw -= 1.3 * dt;
     }
     checkZone();
+    videoTick();
 
     if (!reduce) {
       var a = pgeo.attributes.position.array;
@@ -1248,6 +1339,8 @@ export function runMindWalk(root: HTMLElement, content: any, hooks?: any): () =>
         ms.forEach(function (m) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); });
       });
       texList.forEach(function (t) { t.dispose(); });
+      vscreens.forEach(function (v) { if (v.video) { try { v.video.pause(); v.video.removeAttribute("src"); v.video.load(); } catch (e) {} } });
+      closeVideo();
       renderer.dispose();
       if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
     } catch (e) {}
