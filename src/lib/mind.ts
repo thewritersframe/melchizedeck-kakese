@@ -5,7 +5,8 @@ import { parseBlocks, type AboutPhoto } from "@/components/site/AboutBlocks";
 export const MIND_PAGE = "mind";
 
 /** Admin field description; `def` is the default shown on the page and pre-filled in the admin. */
-export type MindField = { name: string; label: string; type?: "text" | "textarea" | "gallery" | "color" | "pairs"; def?: unknown };
+export type MindField = { name: string; label: string; type?: "text" | "textarea" | "gallery" | "color" | "pairs" | "video"; def?: unknown };
+export type MindVideo = { url: string; link: string; caption: string };
 export type MindPair = { title: string; description: string };
 
 const pairs = (list: string[]): MindPair[] => list.map((s) => {
@@ -105,6 +106,11 @@ export const MIND_SECTIONS: { key: string; label: string; fields: MindField[] }[
     t("name", "Name", "The corridor"),
     t("place", "Place", "Warm doors on the left, cool doors on the right"),
     ta("text", "Text", "Walk to a door and step in, or tap a dot on the map to be guided there. The rooms alternate: left, right, left, right."),
+    ...[1, 2, 3, 4].flatMap((n) => [
+      { name: `v${n}_file`, label: `Corridor wall screen ${n}: upload a video (screens 1 and 4 are on the left wall, 2 and 3 on the right)`, type: "video" as const },
+      t(`v${n}_link`, `Corridor wall screen ${n}: or a YouTube / Vimeo link`, ""),
+      t(`v${n}_caption`, `Corridor wall screen ${n}: caption (optional)`, ""),
+    ]),
   ]},
   ...MIND_ROOMS.map((r) => ({
     key: r.key, label: `Room ${r.code}: ${r.name}`, fields: [
@@ -113,6 +119,9 @@ export const MIND_SECTIONS: { key: string; label: string; fields: MindField[] }[
       ...(r.kind === "memories" ? [{ name: "photos", label: "Memories photos (floating frames)", type: "gallery" as const }] : []),
       ...(r.kind === "ambition" ? STAIR_WORDS.map((w, i) => t(`step${i + 1}`, `Stair ${i + 1}${i === 0 ? " (bottom)" : i === STAIR_WORDS.length - 1 ? " (top, under the trophy)" : ""}`, w)) : []),
       { name: "walls", label: "Wall pictures (up to 8, like museum art; the caption shows on a small plaque under each)", type: "gallery" as const },
+      { name: "video_file", label: "Wall screen video: upload a file (plays quietly on a screen in this room when you walk near; tapping it opens the full player). It takes the place of one wall picture.", type: "video" as const },
+      t("video_link", "Or paste a YouTube / Vimeo link (best for long speeches)", ""),
+      t("video_caption", "Video caption (optional)", ""),
     ],
   })),
   { key: "end", label: "End card (The Horizon)", fields: [
@@ -147,17 +156,23 @@ export const MIND_SECTIONS: { key: string; label: string; fields: MindField[] }[
   ]},
 ];
 
-export type MindRoom = MindRoomDef & { photos: AboutPhoto[]; walls: AboutPhoto[]; steps: string[] };
+export type MindRoom = MindRoomDef & { photos: AboutPhoto[]; walls: AboutPhoto[]; steps: string[]; video: MindVideo | null };
 export type MindBin = MindBinDef;
 type Strs = Record<string, string>;
 export type MindContent = {
   ui: Strs; intro: Strs; corridor: Strs; end: Strs; figures: Strs; text: Strs;
-  rooms: MindRoom[]; bins: MindBin[];
+  rooms: MindRoom[]; bins: MindBin[]; corridorVideos: { slot: number; video: MindVideo }[];
 };
 
 type Row = { section_key: string; content: Record<string, unknown> };
 
 const str = (v: unknown, d: string) => (typeof v === "string" && v.trim() ? v : d);
+const readVideo = (c: Record<string, unknown>, prefix: string): MindVideo | null => {
+  const url = str(c[`${prefix}_file`], "").trim();
+  const link = str(c[`${prefix}_link`], "").trim();
+  if (!url && !link) return null;
+  return { url, link, caption: str(c[`${prefix}_caption`], "").trim() };
+};
 
 export function readPairs(v: unknown, d: MindPair[]): MindPair[] {
   let list: unknown = v;
@@ -184,8 +199,10 @@ export function buildMindContent(rows: Row[]): MindContent {
       return { ...d, code: str(c.code, d.code), name: str(c.name, d.name), place: str(c.place, d.place), text: str(c.text, d.text), meaning: str(c.meaning, d.meaning),
         photos: d.kind === "memories" ? parseBlocks(c.photos).filter((b): b is AboutPhoto => b.type === "image" && Boolean(b.url)) : [],
         walls: parseBlocks(c.walls).filter((b): b is AboutPhoto => b.type === "image" && Boolean(b.url)).slice(0, 8),
-        steps: d.kind === "ambition" ? STAIR_WORDS.map((w, i) => str(c[`step${i + 1}`], w)) : [] };
+        steps: d.kind === "ambition" ? STAIR_WORDS.map((w, i) => str(c[`step${i + 1}`], w)) : [],
+        video: readVideo(c, "video") };
     }),
+    corridorVideos: [0, 1, 2, 3].flatMap((i) => { const v = readVideo(by.get("corridor") ?? {}, `v${i + 1}`); return v ? [{ slot: i, video: v }] : []; }),
     bins: MIND_BINS.map((d) => {
       const c = by.get(d.key) ?? {};
       return { ...d, title: str(c.title, d.title), word: str(c.word, d.word), items: readPairs(c.items, d.items) };
